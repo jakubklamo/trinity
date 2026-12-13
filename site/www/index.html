@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trinity · Docker, dashboard and monitoring for your homelab</title>
+  <meta name="description" content="Trinity is one self-hosted app for your homelab: a Docker manager with updates and rollback, a dashboard with live integrations, and uptime monitoring. One container, no external database.">
+  <meta property="og:title" content="Trinity · your homelab, one place">
+  <meta property="og:description" content="Docker manager, dashboard and monitoring in a single self-hosted container.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="cube" viewBox="250 250 524 524"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="#8c8c8c" stroke-width="18" d="M512 365 639 438.5V585.5L512 659 385 585.5V438.5ZM512 258V365M292 639 385 585.5M732 639 639 585.5"/><path stroke="#ececec" stroke-width="30" d="M512 258 732 385V639L512 766 292 639V385ZM292 385 512 512 732 385M512 512V766"/></g></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></g></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></g></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></g></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></g></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></g></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></g></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/></g></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2h14v2"/></g></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/></g></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 9 4.5 4h15L21 9M3 9h18v11H3ZM9 20v-6h6v6"/></g></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></g></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></g></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12.5-7.5Z"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></g></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 8M22 21a6 6 0 0 0-4-5.7"/></g></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="backdrop"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+
+<header class="nav">
+  <a class="brand" href="#top"><svg><use href="#cube"/></svg>TRINITY</a>
+  <nav class="links">
+    <a href="#features">Features</a>
+    <a href="#compare">Compare</a>
+    <a href="#install">Install</a>
+    <a href="#demo">Demo</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn sm" data-link="docs" href="#">Docs</a>
+  <a class="btn sm primary" data-link="demo" href="#demo"><svg><use href="#i-play"/></svg>Live demo</a>
+</header>
+
+<main id="top">
+  <!-- ================= hero ================= -->
+  <section class="hero">
+    <div class="wrap">
+      <svg class="hero-cube" viewBox="250 250 524 524" aria-hidden="true">
+        <defs>
+          <clipPath id="h-ring" clip-rule="evenodd"><path fill-rule="evenodd" d="M512 258 732 385V639L512 766 292 639V385ZM512 365 639 438.5V585.5L512 659 385 585.5V438.5Z"/></clipPath>
+          <filter id="h-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="11"/></filter>
+        </defs>
+        <g class="glow" clip-path="url(#h-ring)" filter="url(#h-blur)" fill="none" stroke="#fff" stroke-linejoin="round">
+          <path stroke-opacity=".55" stroke-width="34" d="M512 258 732 385V639L512 766 292 639V385Z"/>
+          <path stroke-opacity=".3" stroke-width="40" d="M292 385 512 512 732 385M512 512V766"/>
+        </g>
+        <path class="edge back" pathLength="1" d="M512 365 639 438.5V585.5L512 659 385 585.5V438.5Z"/>
+        <path class="edge back" pathLength="1" d="M512 258V365M292 639 385 585.5M732 639 639 585.5"/>
+        <path class="edge front" pathLength="1" d="M512 258 732 385V639L512 766 292 639V385Z"/>
+        <path class="edge front" pathLength="1" d="M292 385 512 512 732 385M512 512V766"/>
+      </svg>
+      <div class="pill-note reveal"><b>NEW</b>Single sign-on, log search, Wake-on-LAN and 70+ apps</div>
+      <h1 class="reveal delay-1">Your homelab,<br><span class="grad">one place.</span></h1>
+      <p class="lead reveal delay-2">Trinity is a Docker manager, a dashboard and uptime monitoring in one self-hosted app. Updates with automatic rollback, domains and certificates, backups, security scans. No more stitching five tools together.</p>
+      <div class="btns reveal delay-3">
+        <a class="btn primary" href="#install">Install in 2 minutes<svg><use href="#i-arrow"/></svg></a>
+        <a class="btn" data-link="demo" href="#demo"><svg><use href="#i-play"/></svg>Live demo · 4 minutes</a>
+      </div>
+      <div class="stats reveal">
+        <div><b data-count="1">1</b><span>container</span></div>
+        <div><b data-count="0">0</b><span>external databases</span></div>
+        <div><b data-count="70" data-suffix="+">70+</b><span>one-click apps</span></div>
+        <div><b data-count="40" data-suffix="+">40+</b><span>integrations</span></div>
+      </div>
+
+      <!-- product preview -->
+      <div class="stage">
+        <div class="window">
+          <div class="win-bar"><i></i><i></i><i></i><span>trinity.home.lan</span></div>
+          <div class="app">
+            <aside>
+              <div class="logo"><svg><use href="#cube"/></svg>TRINITY</div>
+              <a class="on"><svg><use href="#i-grid"/></svg>Dashboard</a>
+              <a><svg><use href="#i-box"/></svg>Docker</a>
+              <a><svg><use href="#i-store"/></svg>Apps</a>
+              <a><svg><use href="#i-globe"/></svg>Domains</a>
+              <a><svg><use href="#i-activity"/></svg>Monitor</a>
+              <a><svg><use href="#i-gauge"/></svg>Automation</a>
+              <a><svg><use href="#i-archive"/></svg>Backups</a>
+              <a><svg><use href="#i-bell"/></svg>Notifications</a>
+            </aside>
+            <main>
+              <div class="label">Overview</div>
+              <div class="tiles">
+                <div class="tile w2">
+                  <div class="row"><span class="big">4°</span><span class="d">Partly cloudy · Bratislava</span></div>
+                  <div class="meter"><span>CPU</span><div class="bar"><i data-w="23%"></i></div><span>23%</span></div>
+                  <div class="meter"><span>RAM</span><div class="bar"><i data-w="61%"></i></div><span>19.4/31.7 GB</span></div>
+                  <div class="meter"><span>DISK</span><div class="bar"><i data-w="47%"></i></div><span>0.9/1.9 TB</span></div>
+                </div>
+                <div class="tile"><div class="row"><div class="ico">N</div><div><div class="t">NAS</div><div class="d"><span class="dot"></span> online · 1 ms</div></div></div></div>
+                <div class="tile"><div class="row"><div class="ico">G</div><div><div class="t">Gaming PC</div><div class="d"><span class="dot off"></span> asleep · Wake</div></div></div></div>
+              </div>
+              <div class="label">Apps</div>
+              <div class="tiles">
+                <div class="tile"><div class="row"><div class="ico">J</div><div><div class="t">Jellyfin</div><div class="d"><span class="dot"></span> 2 streaming</div></div></div></div>
+                <div class="tile"><div class="row"><div class="ico">I</div><div><div class="t">Immich</div><div class="d"><span class="dot"></span> 48,213 photos</div></div></div></div>
+                <div class="tile"><div class="row"><div class="ico">Q</div><div><div class="t">qBittorrent</div><div class="d"><span class="dot"></span> 12.4 MB/s down</div></div></div></div>
+                <div class="tile"><div class="row"><div class="ico">H</div><div><div class="t">Home Assistant</div><div class="d"><span class="dot warn"></span> 1 update</div></div></div></div>
+              </div>
+              <div class="label">Stacks</div>
+              <div class="stack-row"><span><span class="dot"></span>&nbsp; media · jellyfin, sonarr, radarr, prowlarr</span><span class="tag up">2 updates</span><span class="tag">4/4 up</span></div>
+              <div class="stack-row"><span><span class="dot"></span>&nbsp; immich · server, machine-learning, redis, postgres</span><span class="tag">scanned · 0 critical</span><span class="tag">4/4 up</span></div>
+              <div class="stack-row"><span><span class="dot err"></span>&nbsp; paperless · rolled back after a failed update</span><span class="tag">snapshot 14:02</span><span class="tag">3/3 up</span></div>
+            </main>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= pillars ================= -->
+  <section id="features">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="eyebrow">Three pillars</div>
+        <h2>Manage it. See it. <span class="dim">Watch it.</span></h2>
+        <p class="lead">Most homelabs run Portainer or Dockge, plus Homarr or Homepage, plus Uptime Kuma. Trinity is all three, sharing one login, one set of notifications and one look.</p>
+      </div>
+      <div class="grid g3" style="margin-top: 50px">
+        <div class="card pillar reveal"><span class="num">01</span><div class="icon"><svg><use href="#i-box"/></svg></div><h3>Docker</h3><p>Your compose files stay plain files on disk.</p>
+          <ul><li>Start, stop, update and recreate, queued on the server</li><li>Snapshots before every change, one-click rollback</li><li>Scheduled updates that roll back when unhealthy</li><li>Images, volumes, networks and a network map</li><li>Many servers from one place through agents</li></ul></div>
+        <div class="card pillar reveal delay-1"><span class="num">02</span><div class="icon"><svg><use href="#i-grid"/></svg></div><h3>Dashboard</h3><p>Drag and drop. No YAML to learn.</p>
+          <ul><li>Live widgets for 40+ services plus any JSON API</li><li>Actions from tiles: pause downloads, toggle lights</li><li>Import tiles from running containers</li><li>Weather, machines with Wake-on-LAN, top containers</li><li>Right click a tile to jump to its container</li></ul></div>
+        <div class="card pillar reveal delay-2"><span class="num">03</span><div class="icon"><svg><use href="#i-activity"/></svg></div><h3>Monitor</h3><p>Know before your family does.</p>
+          <ul><li>HTTP, TCP, ping, DNS, certificates, containers, heartbeats</li><li>Public status pages</li><li>CPU, memory and network history per container</li><li>Log search across every container, log alerts</li><li>Discord, Telegram, ntfy, Gotify, email and more</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= unique ================= -->
+  <section>
+    <div class="wrap">
+      <div class="reveal">
+        <div class="eyebrow">Only in Trinity</div>
+        <h2>The things you wished<br><span class="dim">the others did.</span></h2>
+        <p class="lead">Taken from what homelab people keep asking for, and what no single tool covered.</p>
+      </div>
+      <div class="grid g3" style="margin-top: 44px">
+        <div class="card unique reveal"><div class="icon"><svg><use href="#i-undo"/></svg></div><div><h3>Updates that undo themselves</h3><p>A scheduled update that leaves a stack unhealthy is rolled back to the exact previous images and files.</p></div></div>
+        <div class="card unique reveal delay-1"><div class="icon"><svg><use href="#i-shield"/></svg></div><div><h3>Vulnerability scans</h3><p>Trivy checks your images, also right after updates, and tells you when something critical shows up.</p></div></div>
+        <div class="card unique reveal delay-2"><div class="icon"><svg><use href="#i-globe"/></svg></div><div><h3>Domains and local DNS</h3><p>Add a domain to a container: proxy host in Nginx Proxy Manager, Let's Encrypt, and a record in AdGuard or Pi-hole in one go.</p></div></div>
+        <div class="card unique reveal"><div class="icon"><svg><use href="#i-spark"/></svg></div><div><h3>What's new, before you update</h3><p>Release notes from GitHub for every update, with a warning when it is a new major version.</p></div></div>
+        <div class="card unique reveal delay-1"><div class="icon"><svg><use href="#i-archive"/></svg></div><div><h3>Real backups</h3><p>Stack folders and their volumes with restic to a NAS, S3, B2 or a REST server. One setup for all your servers.</p></div></div>
+        <div class="card unique reveal delay-2"><div class="icon"><svg><use href="#i-store"/></svg></div><div><h3>Apps in a click</h3><p>70+ ready stacks with free ports, generated passwords and your time zone filled in. Or paste any <code>docker run</code>.</p></div></div>
+        <div class="card unique reveal"><div class="icon"><svg><use href="#i-log"/></svg></div><div><h3>Search every log at once</h3><p>"timeout" across all containers in the last hour, and alerts when a pattern shows up live.</p></div></div>
+        <div class="card unique reveal delay-1"><div class="icon"><svg><use href="#i-power"/></svg></div><div><h3>Wake-on-LAN</h3><p>See which machines are up and wake the rest from the dashboard.</p></div></div>
+        <div class="card unique reveal delay-2"><div class="icon"><svg><use href="#i-key"/></svg></div><div><h3>Secure by default</h3><p>2FA required for admins, passkeys, SSO, audit log, <code>.env</code> behind a password, and Trinity can never stop itself.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= compare ================= -->
+  <section id="compare">
+    <div class="wrap">
+      <div class="center reveal">
+        <div class="eyebrow">Compare</div>
+        <h2>How it stacks up</h2>
+        <p class="lead">Honest, including what Trinity does not do. Trinity covers what usually takes three or four tools; for Kubernetes or Git-driven deploys, others are the better pick.</p>
+      </div>
+      <div class="compare-wrap reveal">
+        <table class="compare">
+          <thead><tr><th>Feature</th><th class="us">Trinity</th><th>Portainer CE</th><th>Dockge</th><th>Komodo</th><th>Homarr</th><th>Homepage</th></tr></thead>
+          <tbody>
+            <tr><td>Compose stacks kept as files on disk</td><td class="us"><span class="y">✓</span></td><td><span class="p">◐</span><small>in its volume</small></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>One container, no external database</td><td class="us"><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="n">-</span><small>MongoDB</small></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td></tr>
+            <tr><td>Dashboard with live service widgets</td><td class="us"><span class="y">✓</span><small>40+ and custom JSON</small></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="y">✓</span><small>~96</small></td><td><span class="y">✓</span><small>100+</small></td></tr>
+            <tr><td>Uptime monitors and status pages</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="p">◐</span><small>ping</small></td><td><span class="p">◐</span><small>via other tools</small></td></tr>
+            <tr><td>Snapshots and one-click rollback</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Scheduled updates with automatic rollback</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="p">◐</span><small>auto update</small></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Image vulnerability scanning</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Backups of stacks and volumes</td><td class="us"><span class="y">✓</span><small>restic</small></td><td><span class="p">◐</span><small>paid edition</small></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Domains: proxy hosts, certificates, local DNS</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="p">◐</span><small>shows only</small></td></tr>
+            <tr><td>Log search across containers, log alerts</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>App catalog / templates</td><td class="us"><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="p">◐</span><small>docker run converter</small></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Multiple Docker hosts</td><td class="us"><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Single sign-on (OIDC)</td><td class="us"><span class="y">✓</span></td><td><span class="p">◐</span><small>OAuth</small></td><td><span class="n">-</span></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Roles and per-user permissions</td><td class="us"><span class="y">✓</span></td><td><span class="p">◐</span><small>full RBAC paid</small></td><td><span class="n">-</span></td><td><span class="y">✓</span></td><td><span class="y">✓</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Wake-on-LAN</td><td class="us"><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Git-driven deploys (GitOps)</td><td class="us"><span class="n">-</span></td><td><span class="p">◐</span></td><td><span class="n">-</span></td><td><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td></tr>
+            <tr><td>Kubernetes</td><td class="us"><span class="n">-</span></td><td><span class="y">✓</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="n">-</span></td><td><span class="p">◐</span><small>widgets</small></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="legend reveal"><span><span class="y">✓</span> yes</span><span><span class="p">◐</span> partly</span><span><span class="n">-</span> no</span><span>Based on public documentation and reviews, December 2026. Spotted something out of date? Tell us.</span></div>
+    </div>
+  </section>
+
+  <!-- ================= install ================= -->
+  <section id="install">
+    <div class="wrap grid g2" style="gap: 48px; align-items: start">
+      <div class="reveal">
+        <div class="eyebrow">Install</div>
+        <h2>Two minutes,<br><span class="dim">one compose file.</span></h2>
+        <p class="lead">Anything that runs Docker: a NAS, a mini PC, a Raspberry Pi 4/5 or a VPS.</p>
+        <div class="steps" style="margin-top: 34px">
+          <div class="step"><div><h3>Get the source</h3><p>Clone the repository. Its <code>compose.yaml</code> mounts the Docker socket, a data folder and your stacks folder at the same path as on the host.</p></div></div>
+          <div class="step"><div><h3>Build and start</h3><p><code>docker compose up -d --build</code>, then read the temporary admin password from the log.</p></div></div>
+          <div class="step"><div><h3>Sign in</h3><p>Open <code>https://your-server:6483</code>, choose a password, set up two-factor. Your existing stacks show up right away.</p></div></div>
+        </div>
+      </div>
+      <div class="col reveal delay-1" style="display: flex; flex-direction: column; gap: 16px">
+        <div class="code"><pre><span class="c"># compose.yaml</span>
+<span class="k">services</span>:
+  <span class="k">trinity</span>:
+    <span class="k">build</span>: <span class="s">.</span>
+    <span class="k">image</span>: <span class="s">trinity:latest</span>
+    <span class="k">container_name</span>: <span class="s">trinity</span>
+    <span class="k">restart</span>: <span class="s">unless-stopped</span>
+    <span class="k">ports</span>:
+      - <span class="s">"6482:6482"</span>   <span class="c"># http</span>
+      - <span class="s">"6483:6483"</span>   <span class="c"># https</span>
+    <span class="k">environment</span>:
+      <span class="k">TZ</span>: <span class="s">Europe/Bratislava</span>
+    <span class="k">volumes</span>:
+      - <span class="s">/var/run/docker.sock:/var/run/docker.sock</span>
+      - <span class="s">./data:/data</span>
+      - <span class="s">/opt/stacks:/opt/stacks</span>  <span class="c"># same path as on the host</span></pre></div>
+        <div class="code" data-nocopy><div class="terminal" data-script='[["cmd","git clone <repository> trinity && cd trinity"],["cmd","docker compose up -d --build"],["dim","[+] Running 2/2"],["ok"," ✔ Network trinity_default  Created"],["ok"," ✔ Container trinity        Started"],["cmd","docker logs trinity | grep -A3 \"INITIAL ADMIN\""],["w","  INITIAL ADMIN ACCOUNT"],["dim","  username : admin"],["dim","  password : ••••-••••-••••-••••"]]'></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= security ================= -->
+  <section id="security">
+    <div class="wrap">
+      <div class="card secure reveal">
+        <div>
+          <div class="eyebrow">Security</div>
+          <h2>Root on your server<br><span class="dim">deserves a lock.</span></h2>
+          <p class="lead">A Docker manager can do anything on the machine it runs on. Trinity is built around that: strict defaults, everything audited, and nothing that runs shells in your containers from a browser.</p>
+          <div class="btns" style="margin-top: 26px"><a class="btn" data-link="docs" data-hash="#users" href="#">How accounts work</a></div>
+        </div>
+        <div class="checks">
+          <div class="check"><i>✓</i><span><b>Two-factor required</b> for every admin: app codes or passkeys</span></div>
+          <div class="check"><i>✓</i><span><b>Single sign-on</b> that can never take over an existing account</span></div>
+          <div class="check"><i>✓</i><span><b>Roles</b>, Docker access and <code>.env</code> access per user</span></div>
+          <div class="check"><i>✓</i><span><b>Audit log</b> of sign-ins, edits and every <code>.env</code> read</span></div>
+          <div class="check"><i>✓</i><span><b>No web shell</b>: commands in containers only by the owner, on a schedule</span></div>
+          <div class="check"><i>✓</i><span><b>Self-protection</b>: Trinity cannot stop or delete itself</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= demo ================= -->
+  <section id="demo">
+    <div class="wrap">
+      <div class="card demo-card reveal">
+        <div>
+          <div class="eyebrow">Live demo</div>
+          <h2>Four minutes.<br><span class="dim">Your own account.</span></h2>
+          <p class="lead">A real Trinity with real containers, and a private account for you. Click through stacks, logs, the network map, monitors and the dashboard, and start, stop or restart things. When the time is up, the account disappears.</p>
+          <div class="btns" style="margin-top: 26px"><a class="btn primary" data-link="demo" href="#demo"><svg><use href="#i-play"/></svg>Start the demo</a><a class="btn" data-link="docs" href="#">Read the docs</a></div>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="100" stroke="rgba(255,255,255,.08)"/><circle class="p" cx="110" cy="110" r="100" stroke="#fff" stroke-linecap="round"/></svg>
+          <div class="timer">4<span>:</span>00</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= faq ================= -->
+  <section id="faq" style="padding-top: 40px">
+    <div class="wrap" style="max-width: 860px">
+      <div class="reveal"><div class="eyebrow">FAQ</div><h2>Questions</h2></div>
+      <div class="reveal">
+        <details><summary>Will it take over my existing stacks?</summary><p>No. Trinity reads the compose files where they are and runs <code>docker compose</code> like you would. Stacks started elsewhere show up in their own section. Stop using Trinity and everything keeps running.</p></details>
+        <details><summary>Can I run it next to Portainer or Dockge?</summary><p>Yes. They all talk to the same Docker. Many people keep the old tool for a while and switch once they trust Trinity.</p></details>
+        <details><summary>What happens if an update breaks something?</summary><p>Before every update or edit Trinity takes a snapshot: the compose and <code>.env</code> files plus a tag on every running image. One click restores files and images. Scheduled updates check health afterwards and roll back on their own.</p></details>
+        <details><summary>Where is my data, and how do I back up Trinity itself?</summary><p>Everything Trinity knows (accounts, dashboards, monitors, settings, snapshots) lives in its <code>data</code> folder. Back that folder up, or export the configuration as JSON from Settings. Your stacks stay in your stacks folder, untouched.</p></details>
+        <details><summary>How do I update Trinity?</summary><p><code>git pull</code> and <code>docker compose up -d --build</code>, or update its stack from inside Trinity. The data folder is kept; nothing needs to be set up again.</p></details>
+        <details><summary>Can Trinity break itself?</summary><p>It refuses to stop, take down or delete its own stack. Updating itself is handed to a short-lived helper container, so the update finishes even while Trinity restarts.</p></details>
+        <details><summary>Can my family use just the dashboard?</summary><p>Yes. Give them the viewer role: new viewers see the dashboard only, without Docker. Single sign-on works for them too.</p></details>
+        <details><summary>Can I manage more than one server?</summary><p>Yes. Install Trinity on each machine with an agent token and add it to your main one. A picker switches between servers, and one page shows all of them side by side.</p></details>
+        <details><summary>Does it need the internet?</summary><p>Only for what obviously needs it: checking registries for updates, downloading images and icons, release notes, Docker Hub search, weather and vulnerability databases. Everything else works offline. There is no telemetry.</p></details>
+        <details><summary>Is it safe to expose?</summary><p>Admins must use two-factor (an app or a passkey). There is an audit log, login throttling, CSRF protection and optional single sign-on. Still, a Docker manager is root on the host: put it behind HTTPS and preferably a VPN.</p></details>
+        <details><summary>Does it work on a Raspberry Pi?</summary><p>Yes, on 64-bit ARM. Trinity is a single Node.js process with an embedded SQLite database, no separate database server.</p></details>
+        <details><summary>Kubernetes, Swarm or GitOps?</summary><p>Not today. Trinity is built for Docker Compose homelabs. If you deploy from Git or run Kubernetes, Komodo or Portainer fit better.</p></details>
+        <details><summary>How much does it cost?</summary><p>Nothing. No paid edition, no node limits, no telemetry.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="brand" style="font-size: 12px"><svg><use href="#cube"/></svg>TRINITY</span>
+    <span>Docker · Dashboard · Monitor<a data-link="docs" href="#">Docs</a><a href="#compare">Compare</a><a data-link="source" href="#install">Source</a></span>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

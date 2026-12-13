@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docs · Trinity</title>
+  <meta name="description" content="How to install, configure and use Trinity: stacks, updates, backups, dashboard, monitors, domains, single sign-on and more.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="cube" viewBox="250 250 524 524"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="#8c8c8c" stroke-width="18" d="M512 365 639 438.5V585.5L512 659 385 585.5V438.5ZM512 258V365M292 639 385 585.5M732 639 639 585.5"/><path stroke="#ececec" stroke-width="30" d="M512 258 732 385V639L512 766 292 639V385ZM292 385 512 512 732 385M512 512V766"/></g></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></g></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></g></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></g></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></g></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></g></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></g></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/></g></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2h14v2"/></g></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9M17 6l3 3M14 9l2 2"/></g></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 9 4.5 4h15L21 9M3 9h18v11H3ZM9 20v-6h6v6"/></g></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></g></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></g></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l12.5-7.5Z"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></g></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 8M22 21a6 6 0 0 0-4-5.7"/></g></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></g></symbol>
+  </defs>
+</svg>
+<div class="backdrop"><div class="orb a"></div><div class="orb b"></div></div>
+
+<header class="nav">
+  <a class="brand" data-link="home" href="#"><svg><use href="#cube"/></svg>TRINITY</a>
+  <span class="dim" style="font: 500 11px var(--mono); letter-spacing: .18em; color: var(--fg-3)">DOCS</span>
+  <nav class="links">
+    <a data-link="home" data-hash="#features" href="#">Features</a>
+    <a data-link="home" data-hash="#compare" href="#">Compare</a>
+    <a data-link="home" data-hash="#faq" href="#">FAQ</a>
+  </nav>
+  <a class="btn sm primary" href="#install">Install<svg><use href="#i-arrow"/></svg></a>
+</header>
+
+<div class="wrap docs">
+  <nav aria-label="Documentation">
+    <div class="group">Start</div>
+    <a href="#overview">Overview</a>
+    <a href="#install">Install</a>
+    <a href="#first-sign-in">First sign-in</a>
+    <a href="#stacks-folder">The stacks folder</a>
+    <a href="#updating-trinity">Updating Trinity</a>
+    <div class="group">Docker</div>
+    <a href="#stacks">Stacks and actions</a>
+    <a href="#snapshots">Snapshots and rollback</a>
+    <a href="#automation">Updates and automation</a>
+    <a href="#apps">Apps and templates</a>
+    <a href="#resources">Images, volumes, networks</a>
+    <a href="#scans">Security scans</a>
+    <a href="#logs">Logs, search and alerts</a>
+    <a href="#limits">Limits and usage</a>
+    <a href="#multi-host">More servers</a>
+    <a href="#backups">Backups</a>
+    <div class="group">Dashboard &amp; Monitor</div>
+    <a href="#dashboard">Boards and tiles</a>
+    <a href="#integrations">Integrations</a>
+    <a href="#monitors">Monitors and status pages</a>
+    <a href="#notifications">Notifications</a>
+    <div class="group">Network</div>
+    <a href="#domains">Domains</a>
+    <a href="#local-dns">Local DNS</a>
+    <div class="group">Admin</div>
+    <a href="#users">Users and roles</a>
+    <a href="#two-factor">Two-factor and passkeys</a>
+    <a href="#sso">Single sign-on</a>
+    <a href="#config">Export and import</a>
+    <div class="group">Reference</div>
+    <a href="#https">HTTPS and certificates</a>
+    <a href="#reverse-proxy">Reverse proxy</a>
+    <a href="#env">Environment variables</a>
+    <a href="#cli">Locked out</a>
+  </nav>
+
+  <article class="doc">
+    <div class="eyebrow">Documentation</div>
+    <h1 id="overview">Trinity docs</h1>
+    <p>Trinity is one self-hosted web app with three parts: a <b>Docker</b> manager for compose stacks, a <b>dashboard</b> for your services, and a <b>monitor</b> for uptime and resources. It runs as a single container with an embedded database and talks to Docker through its socket.</p>
+    <div class="callout">A Docker manager can do anything root can do on that machine. Keep Trinity on a private network or behind HTTPS with two-factor, and give people the smallest role they need.</div>
+
+    <h2 id="install">Install</h2>
+    <p>You need Docker with the compose plugin on Linux (x86-64 or 64-bit ARM).</p>
+    <div class="code"><pre>git clone &lt;repository&gt; trinity &amp;&amp; cd trinity
+docker compose up -d --build
+docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
+    <p>The included <code>compose.yaml</code>:</p>
+    <div class="code"><pre><span class="k">services</span>:
+  <span class="k">trinity</span>:
+    <span class="k">build</span>: .
+    <span class="k">image</span>: trinity:latest
+    <span class="k">container_name</span>: trinity
+    <span class="k">restart</span>: unless-stopped
+    <span class="k">ports</span>:
+      - <span class="s">"6482:6482"</span>   <span class="c"># http</span>
+      - <span class="s">"6483:6483"</span>   <span class="c"># https (self-signed unless you provide a certificate)</span>
+    <span class="k">environment</span>:
+      <span class="k">TZ</span>: Europe/Bratislava
+      <span class="k">TRINITY_TLS_NAMES</span>: <span class="s">""</span>       <span class="c"># extra names for the self-signed certificate</span>
+    <span class="k">volumes</span>:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/data
+      - /opt/stacks:/opt/stacks   <span class="c"># same path as on the host</span></pre></div>
+
+    <h2 id="first-sign-in">First sign-in</h2>
+    <p>Open <code>http://&lt;server&gt;:6482</code> or <code>https://&lt;server&gt;:6483</code> and sign in as <code>admin</code> with the temporary password from the log. You then choose your own password and set up two-factor (an authenticator app or a passkey), which every admin must have.</p>
+    <p>The first admin is the <b>owner</b>. Some powers stay with the owner only (scheduling commands inside containers), and single sign-on never changes the owner's role.</p>
+    <div class="callout">Passkeys need HTTPS or <code>localhost</code>. Use port 6483 or put Trinity behind your reverse proxy.</div>
+
+    <h2 id="stacks-folder">The stacks folder</h2>
+    <p>Trinity lists every folder with a compose file under <code>TRINITY_STACKS_DIR</code> (default <code>/opt/stacks</code>), also nested ones like <code>media/jellyfin</code>. Compose projects started elsewhere and standalone containers show up in their own section.</p>
+    <p><code>docker compose</code> runs inside Trinity, but Docker resolves relative bind mounts such as <code>./config</code> on the host. Mount the folder at the <b>same path</b> as on the host:</p>
+    <div class="code"><pre>    <span class="k">environment</span>:
+      <span class="k">TRINITY_STACKS_DIR</span>: /home/user/docker
+    <span class="k">volumes</span>:
+      - /home/user/docker:/home/user/docker</pre></div>
+    <div class="callout warn">Mounting it under another path (for example <code>/home/user/docker:/opt/stacks</code>) makes containers start with empty data. Trinity detects this, prints <code>MOUNT MISMATCH</code> in the log and warns in the web UI.</div>
+
+    <h2 id="updating-trinity">Updating Trinity</h2>
+    <p>Pull the new source and rebuild: <code>git pull &amp;&amp; docker compose up -d --build</code>. Trinity can also update its own stack from the UI: a short-lived helper container does it, so the update finishes while Trinity restarts. Trinity refuses to stop, take down or delete itself.</p>
+
+    <h2 id="stacks">Stacks and actions</h2>
+    <ul>
+      <li><b>Start, stop, restart, down</b>, <b>update &amp; start</b> (pull + up) and <b>update only</b> (pull), per stack or per service, plus pull or update for all stacks at once.</li>
+      <li>Actions go into a <b>task queue</b> on the server and run in order, never two on the same stack. You can click update on ten services and close the tab.</li>
+      <li><b>Recreate</b> (down + up) clears stuck containers; Trinity points it out when one loops.</li>
+      <li>Compose editor with validation, <code>.env</code> editor behind a password check, live logs coloured by level.</li>
+      <li>New stacks from scratch, from a template, or by pasting a <code>docker run</code> command.</li>
+    </ul>
+
+    <h2 id="snapshots">Snapshots and rollback</h2>
+    <p>Before every update, edit or rollback Trinity saves the compose file, <code>.env</code> and other top-level files, and tags every running image. Rolling back restores the files <i>and</i> the images in one click. Automatic snapshots are pruned (15 per stack by default), manual ones are kept.</p>
+
+    <h2 id="automation">Updates and automation</h2>
+    <p>Trinity checks registries for newer images every 6 hours (or on demand) and marks stacks with updates. <b>What's new</b> shows the release notes from the image's GitHub repository and warns about new major versions.</p>
+    <p>In <b>Automation</b> you schedule (cron): updates of all stacks, only those with updates, or chosen ones, with a health check and <b>automatic rollback</b>; restart, recreate or pull a stack; update checks; image pruning; backups; security scans; and, for the owner only, a command inside a container.</p>
+
+    <h2 id="apps">Apps and templates</h2>
+    <p><b>Apps</b> is a catalog of 70+ ready stacks (media, photos, files, passwords, DNS, VPN, proxies, monitoring, notifications, home automation, AI, games). The deploy form fills in free ports, generates passwords, sets your time zone and writes the values into <code>.env</code>. Save any of your stacks as a template from its compose tab.</p>
+
+    <h2 id="resources">Images, volumes, networks</h2>
+    <ul>
+      <li>Images with size and what needs them: running and stopped containers, stacks' compose files, snapshot rollbacks. Removal is never forced; clean-up only removes images nothing needs.</li>
+      <li>Pull with a Docker Hub search and tag picker.</li>
+      <li>Volumes with sizes and users, networks with containers and IPs; create bridge, macvlan, ipvlan and overlay networks; connect and disconnect containers.</li>
+      <li><b>Network map</b>: every network as a box with its containers and published ports.</li>
+      <li><b>System</b>: Docker disk usage, guided clean-up, live event log.</li>
+    </ul>
+
+    <h2 id="scans">Security scans</h2>
+    <p>Trivy runs as a throwaway container and checks images for known vulnerabilities. Scan one image or everything in use, optionally after every update, or on a schedule. Each image shows its critical and high findings with the version that fixes them; you get a notification at the level you choose. A running scan can be stopped.</p>
+
+    <h2 id="logs">Logs, search and alerts</h2>
+    <p><b>Docker → Logs</b> searches the logs of all containers at once (text or regular expression, from 15 minutes to 7 days). <b>Log alerts</b> follow the live logs and notify you when a line matches, at most once per cooldown. Out-of-memory kills are always reported.</p>
+
+    <h2 id="limits">Limits and usage</h2>
+    <p>Set memory and CPU limits per service on the container's Usage tab. They are written into the compose file (after a snapshot) and the service is recreated to apply them. Trinity warns at 90% of a memory limit. CPU, memory and network history is kept per container for 35 days; <b>Monitor → Metrics</b> shows the top consumers.</p>
+
+    <h2 id="multi-host">More servers</h2>
+    <p>Install Trinity on each other machine and give it an agent token of at least 24 characters:</p>
+    <div class="code"><pre>    <span class="k">environment</span>:
+      <span class="k">TRINITY_AGENT_TOKEN</span>: <span class="s">"&lt;long random token&gt;"</span></pre></div>
+    <p>Add it in <b>Settings → Servers</b> of your main Trinity (the page generates the token and snippet). A server picker appears under Docker; everything Docker-related then works on the chosen machine, with your role and <code>.env</code> permission enforced there too. <b>Docker → Servers</b> shows all machines side by side.</p>
+    <div class="callout warn">The token gives full control of Docker on that machine. Reach agents over HTTPS (port 6483) or a private network.</div>
+
+    <h2 id="backups">Backups</h2>
+    <p>Backups use restic: a folder on the host (a NAS mount works), S3 compatible storage, Backblaze B2 or a restic REST server. A backup covers the stack folder and every named volume of its containers, optionally with the stack stopped for consistent databases, with daily, weekly and monthly retention. Restore is one click. <b>Set up on other servers</b> copies a repository and a nightly schedule to all your machines; servers sharing one repository keep their snapshots apart.</p>
+
+    <h2 id="dashboard">Boards and tiles</h2>
+    <p>Several boards with sections and drag-and-drop tiles: apps with live status, containers and stacks with quick actions, system load, weather, clock, search, bookmarks, notes, monitor groups, top containers and <b>machines</b> (online status and a Wake-on-LAN button). Right-click a tile to open its stack or container.</p>
+    <p><b>Import from Docker</b> creates tiles from running containers. Control them with labels:</p>
+    <div class="code"><pre>    <span class="k">labels</span>:
+      <span class="k">trinity.name</span>: Jellyfin
+      <span class="k">trinity.url</span>: https://jellyfin.example.com
+      <span class="k">trinity.icon</span>: di:jellyfin
+      <span class="k">trinity.group</span>: Media</pre></div>
+
+    <h2 id="integrations">Integrations</h2>
+    <p>Live widgets with credentials kept on the server: qBittorrent, Transmission, Deluge, SABnzbd, Jellyfin, Emby, Plex, Tautulli, Overseerr, Jellyseerr, Immich, Audiobookshelf, Navidrome, Frigate, Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Bazarr, Pi-hole, AdGuard Home, Home Assistant, Uptime Kuma, Proxmox VE, Glances, Scrutiny, Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea, NZBGet, Gotify, Komga, Netdata, Traefik, Healthchecks, Technitium DNS, Proxmox Backup Server, OctoPrint, and a <b>custom JSON API</b> for anything else. Some widgets have actions, such as pausing downloads or toggling a light.</p>
+
+    <h2 id="monitors">Monitors and status pages</h2>
+    <p>Checks for HTTP(S) with status codes and keywords, TCP ports, ping, DNS records, TLS certificate expiry, Docker containers (running and healthy) and heartbeat URLs for cron jobs. Each has retries, response time charts and uptime over 24 hours to 90 days. Public <b>status pages</b> at <code>/status/&lt;name&gt;</code> show the monitors you choose.</p>
+
+    <h2 id="notifications">Notifications</h2>
+    <p>Discord, Telegram, Slack / Mattermost, ntfy, Gotify, Pushover, email (one SMTP server in Settings → SMTP) and JSON webhooks. Each channel picks its events: updates, containers, tasks, security, monitors, system and backups.</p>
+
+    <h2 id="domains">Domains</h2>
+    <p>Connect Nginx Proxy Manager once (accounts with 2FA work: enter the code, or save the 2FA secret). <b>Domains</b> then lists proxy hosts, and Traefik or Caddy label routes, with the container behind each and the days left on its certificate. Add a domain for a container: forward over a shared Docker network or a published port, with a new Let's Encrypt certificate or an existing wildcard one. Trinity warns when a certificate has 10 days or less.</p>
+
+    <h2 id="local-dns">Local DNS</h2>
+    <p>Connect AdGuard Home and / or Pi-hole 6 under <b>Domains → Local DNS</b>. New domains then also get a local record (name → LAN IP of your proxy) on every connected DNS server, and the domain list shows which names already have one. With 2FA on Pi-hole, use an app password.</p>
+
+    <h2 id="users">Users and roles</h2>
+    <table>
+      <tr><th>Role</th><th>Can</th></tr>
+      <tr><td><code>viewer</code></td><td>Look at everything they have access to. New viewers start with the dashboard only.</td></tr>
+      <tr><td><code>operator</code></td><td>Run actions, edit stacks, deploy apps.</td></tr>
+      <tr><td><code>admin</code></td><td>Everything, including users and settings. Two-factor is required.</td></tr>
+    </table>
+    <p>Per user you can also turn <b>Docker access</b> off (dashboard only) and allow <code>.env</code> files. Every sign-in, edit and <code>.env</code> read lands in the audit log.</p>
+
+    <h2 id="two-factor">Two-factor and passkeys</h2>
+    <p>Authenticator app codes (TOTP), passkeys (also for password-less sign-in) and recovery codes. Required for admins, optional for others, or required for everyone with one switch.</p>
+
+    <h2 id="sso">Single sign-on</h2>
+    <p>Under <b>Settings → SSO</b> connect any OpenID Connect provider: Authentik, Authelia, Pocket ID, Keycloak, Zitadel, Google and others. Enter the issuer URL, client ID and secret, and register the redirect URI the page shows (<code>https://&lt;trinity&gt;/api/auth/oidc/callback</code>).</p>
+    <ul>
+      <li>Existing accounts connect SSO themselves under <b>Account</b>, so a provider can never take over an account by its name.</li>
+      <li>Optionally create accounts for new people with a default role, and map groups to admin or operator.</li>
+      <li>Trinity's own two-factor still applies to accounts that have it.</li>
+    </ul>
+
+    <h2 id="config">Export and import</h2>
+    <p><b>Settings → System → Configuration</b> exports dashboards, integrations, monitors, status pages, notification channels, schedules, templates, servers and settings as one JSON file, for git or for moving to a new machine. Secrets are left out unless you confirm your password. Importing adds items next to what you have and keeps links between them.</p>
+
+    <h2 id="https">HTTPS and certificates</h2>
+    <p>Trinity picks its certificate in this order: <code>TRINITY_TLS_CERT</code> + <code>TRINITY_TLS_KEY</code>; the first pair found in <code>/data/certs</code> (<code>fullchain.pem</code> + <code>privkey.pem</code>, <code>cert.pem</code> + <code>key.pem</code>, <code>tls.crt</code> + <code>tls.key</code>); otherwise a generated self-signed certificate. Changed files are reloaded within a minute.</p>
+
+    <h2 id="reverse-proxy">Reverse proxy</h2>
+    <p>Behind Nginx Proxy Manager, Traefik or Caddy, let the proxy terminate HTTPS and forward to <code>http://&lt;server&gt;:6482</code>, then set <code>TRINITY_TRUST_PROXY: "true"</code>. In NPM a missing certificate on the SSL tab gives <code>ERR_SSL_UNRECOGNIZED_NAME_ALERT</code>; a <code>502</code> means scheme and port do not match (https to 6483, http to 6482).</p>
+
+    <h2 id="env">Environment variables</h2>
+    <table>
+      <tr><th>Variable</th><th>Default</th><th>What it does</th></tr>
+      <tr><td><code>TRINITY_STACKS_DIR</code></td><td><code>/opt/stacks</code></td><td>Stacks folder, mounted at the same path as on the host</td></tr>
+      <tr><td><code>TRINITY_DATA_DIR</code></td><td><code>/data</code></td><td>Database, snapshots, certificates, icon cache</td></tr>
+      <tr><td><code>TRINITY_HTTP_PORT</code> / <code>TRINITY_HTTPS_PORT</code></td><td><code>6482</code> / <code>6483</code></td><td><code>0</code> turns HTTPS off</td></tr>
+      <tr><td><code>TRINITY_TLS_CERT</code> / <code>TRINITY_TLS_KEY</code></td><td>-</td><td>Your own certificate (PEM)</td></tr>
+      <tr><td><code>TRINITY_TLS_NAMES</code></td><td>-</td><td>Extra names / IPs for the self-signed certificate</td></tr>
+      <tr><td><code>TRINITY_RP_ID</code></td><td>request host</td><td>Fix the passkey domain</td></tr>
+      <tr><td><code>TRINITY_TRUST_PROXY</code></td><td><code>false</code></td><td>Trust <code>X-Forwarded-*</code> behind a reverse proxy</td></tr>
+      <tr><td><code>TRINITY_SESSION_DAYS</code></td><td><code>14</code></td><td>Session lifetime</td></tr>
+      <tr><td><code>TRINITY_AUTO_SNAPSHOTS_KEEP</code></td><td><code>15</code></td><td>Automatic snapshots kept per stack</td></tr>
+      <tr><td><code>TRINITY_JOB_CONCURRENCY</code></td><td><code>1</code></td><td>Queued tasks running at once</td></tr>
+      <tr><td><code>TRINITY_AGENT_TOKEN</code></td><td>-</td><td>Lets another Trinity manage this server</td></tr>
+      <tr><td><code>NO_COLOR</code></td><td>-</td><td>Plain log output</td></tr>
+    </table>
+
+    <h2 id="cli">Locked out</h2>
+    <div class="code"><pre>docker exec -it trinity trinity list-users
+docker exec -it trinity trinity reset-password admin   <span class="c"># prints a new temporary password</span>
+docker exec -it trinity trinity reset-mfa admin        <span class="c"># removes TOTP and passkeys</span></pre></div>
+    <p style="margin-top: 60px" class="dim">Something missing or wrong here? Tell us, and it gets fixed.</p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span class="brand" style="font-size: 12px"><svg><use href="#cube"/></svg>TRINITY</span>
+    <span>Docker · Dashboard · Monitor<a data-link="home" href="#">Home</a><a data-link="home" data-hash="#compare" href="#">Compare</a></span>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

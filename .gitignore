@@ -1,0 +1,12 @@
+node_modules/
+web/dist/
+/data/
+tmp-*/
+tmp-*.log
+*.log
+.env
+tmp-*
+*.err
+# local overrides (e.g. private settings for your own server)
+compose.override.yaml
+site/dist/
