@@ -87,5 +87,7 @@ export async function revalidate<T>(key: string) {
   return v;
 }
 export const clearCache = () => cache.clear();
-// switching servers: everything cached belongs to the old one
-subscribeHost(() => cache.clear());
+// switching servers: drop what came from the old server (the paths the server forwards to agents, as in
+// hosts/proxy.ts); servers, notifications, version… stay, so the sidebar does not flicker
+const PER_SERVER = /^\/api\/(stacks|stacks-bulk|containers|jobs|updates|docker|resources|backup|schedules|metrics|system|events)(\/|\?|$)/;
+subscribeHost(() => { for (const k of [...cache.keys()]) if (PER_SERVER.test(k) && !k.includes('host=local')) cache.delete(k); });

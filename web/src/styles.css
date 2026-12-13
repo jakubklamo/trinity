@@ -145,6 +145,7 @@ img.avatar-edit { position: relative; cursor: pointer; flex: none; }
 .enter { animation: enter .42s var(--ease) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 .stagger > * { animation: enter .45s var(--ease) both; }
+.host-switch .stagger > *, .host-switch .enter { animation: none; }
 .stagger > *:nth-child(2) { animation-delay: .03s; } .stagger > *:nth-child(3) { animation-delay: .06s; }
 .stagger > *:nth-child(4) { animation-delay: .09s; } .stagger > *:nth-child(5) { animation-delay: .12s; }
 .stagger > *:nth-child(6) { animation-delay: .15s; } .stagger > *:nth-child(n+7) { animation-delay: .18s; }

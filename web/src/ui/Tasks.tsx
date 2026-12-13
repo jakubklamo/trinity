@@ -34,6 +34,13 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   }, [enabled]);
   useEffect(() => { refresh(); }, [refresh]);
   useLive(() => refresh(), (e) => e.type === 'jobs', 150);
+  // live events can get lost on the way (proxies, tunnels): while something runs, also ask every few seconds
+  const busy = jobs.some((j) => !finished(j.state));
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(refresh, 3000);
+    return () => clearInterval(t);
+  }, [busy, refresh]);
 
   /** Follow a job's output; the promise resolves when it ends. */
   const watch = useCallback((id: string, title?: string) => {
@@ -50,11 +57,12 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       const ok = code === 0;
       if (state !== 'cancelled' && title) { if (ok) toast.ok(`${title} - done`); else toast.error(`${title} - failed`); }
       revalidate('/api/stacks').catch(() => {});
+      refresh();
       return ok;
     })();
     streams.current.set(id, p);
     return p;
-  }, [toast]);
+  }, [toast, refresh]);
 
   // show work that is still running or waiting when the page loads
   const seeded = useRef(false);

@@ -10,6 +10,7 @@ import { AppIcon } from '../dashboard/Tiles.tsx';
 import { useStackAction } from './actions.tsx';
 import { CATALOG, type Template } from './catalog.ts';
 import { combine, withLimits } from './combine.ts';
+import { useReadOnly } from '../../readonly.ts';
 import { CgroupHelp } from './LimitsCard.tsx';
 
 interface Mine { id: number; name: string; description: string; icon: string; compose: string; env: string; created_by: string | null }
@@ -115,6 +116,7 @@ function Deploy({ t, onClose }: { t: Template; onClose: () => void }) {
   const toast = useToast();
   const nav = useNavigate();
   const runAction = useStackAction();
+  const readOnly = useReadOnly();
   const { data: stacks } = useApi<Stacks>('/api/stacks');
   const { data: loc } = useApi<{ root: string; folders: string[] }>('/api/stacks/folders');
   const vars = useMemo(() => varsOf(t.compose, t.env), [t]);
@@ -165,11 +167,12 @@ function Deploy({ t, onClose }: { t: Template; onClose: () => void }) {
   return (
     <Modal wide title={<span className="row" style={{ gap: 10 }}><AppIcon icon={t.icon || undefined} title={t.name} />Deploy {t.name}</span>} onClose={onClose}
       footer={<>
-        <button className="btn ghost" onClick={edit}><FileCode2 />Open in editor</button>
+        <button className="btn ghost" onClick={edit} disabled={readOnly}><FileCode2 />Open in editor</button>
         <span className="grow" />
-        <button className="btn ghost" onClick={onClose}>Cancel</button>
-        <AsyncButton className="btn primary" disabled={!valid} onClick={deploy}><Rocket />Deploy</AsyncButton>
+        <button className="btn ghost" onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</button>
+        <AsyncButton className="btn primary" disabled={!valid || readOnly} onClick={deploy}><Rocket />Deploy</AsyncButton>
       </>}>
+      {readOnly && <div className="note-box row" style={{ gap: 8, fontSize: 12.5 }}><Info width={14} style={{ flex: 'none' }} />This is the demo: look at everything Trinity fills in for you, but deploying is turned off here. Install Trinity to deploy apps on your own server.</div>}
       {t.note && <div className="note-box row" style={{ gap: 8, fontSize: 12.5 }}><Info width={14} style={{ flex: 'none' }} />{t.note}</div>}
       {fixed.length > 0 && <div className="note-box row" style={{ gap: 8, fontSize: 12.5, borderColor: 'var(--warn)' }}><AlertTriangle width={14} style={{ flex: 'none', color: 'var(--warn)' }} />
         Port{fixed.length > 1 ? 's' : ''} {fixed.join(', ')} already used by {[...new Set(fixed.map((p) => used.get(p)))].join(', ')}. Change {fixed.length > 1 ? 'them' : 'it'} in the editor.</div>}

@@ -1,5 +1,5 @@
 import { Backdrop } from './ui/Bits.tsx';
-import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore, useRef } from 'react';
 import { hostEpoch, subscribeHost } from './host.ts';
 import { Routes, Route, Navigate, useLocation } from 'react-router';
 import { useAuth } from './auth.tsx';
@@ -47,6 +47,11 @@ export default function App() {
       if (p.theme && p.theme !== currentTheme() && THEMES.some((t) => t.id === p.theme)) setTheme(p.theme as ThemeId, false);
     }).catch(() => {});
   }, [uid]);
+  // a new page fades in; the same page on another server just swaps its content (no flash)
+  const pagePath = loc.pathname.split('/').slice(0, 4).join('/');
+  const pageKey = `${epoch}:${pagePath}`;
+  const pageClass = useRef({ key: pageKey, path: pagePath, cls: 'enter' });
+  if (pageClass.current.key !== pageKey) pageClass.current = { key: pageKey, path: pagePath, cls: pageClass.current.path === pagePath ? 'host-switch' : 'enter' };
   // public status pages need no account
   if (loc.pathname.startsWith('/status/')) {
     hideSplash();
@@ -58,7 +63,7 @@ export default function App() {
   return (
     <Shell>
       <Suspense fallback={<PageFallback />}>
-        <div key={`${epoch}:${loc.pathname.split('/').slice(0, 4).join('/')}`} className="enter">
+        <div key={pageKey} className={pageClass.current.cls}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/board/:id" element={<Dashboard />} />
