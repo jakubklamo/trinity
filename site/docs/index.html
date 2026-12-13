@@ -96,21 +96,21 @@
 
     <h2 id="install">Install</h2>
     <p>You need Docker with the compose plugin on Linux (x86-64 or 64-bit ARM).</p>
-    <div class="code"><pre>git clone &lt;repository&gt; trinity &amp;&amp; cd trinity
-docker compose up -d --build
+    <div class="code"><pre>mkdir trinity &amp;&amp; cd trinity
+curl -fsSLO https://raw.githubusercontent.com/jakubklamo/trinity/main/compose.yaml
+docker compose up -d
 docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
-    <p>The included <code>compose.yaml</code>:</p>
+    <p>The image is built for x86-64 and ARM64. The <code>compose.yaml</code>:</p>
     <div class="code"><pre><span class="k">services</span>:
   <span class="k">trinity</span>:
-    <span class="k">build</span>: .
-    <span class="k">image</span>: trinity:latest
+    <span class="k">image</span>: ghcr.io/jakubklamo/trinity:latest
     <span class="k">container_name</span>: trinity
     <span class="k">restart</span>: unless-stopped
     <span class="k">ports</span>:
       - <span class="s">"6482:6482"</span>   <span class="c"># http</span>
       - <span class="s">"6483:6483"</span>   <span class="c"># https (self-signed unless you provide a certificate)</span>
     <span class="k">environment</span>:
-      <span class="k">TZ</span>: Europe/Bratislava
+      <span class="k">TZ</span>: Etc/UTC   <span class="c"># your time zone</span>
       <span class="k">TRINITY_TLS_NAMES</span>: <span class="s">""</span>       <span class="c"># extra names for the self-signed certificate</span>
     <span class="k">volumes</span>:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -132,7 +132,7 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
     <div class="callout warn">Mounting it under another path (for example <code>/home/user/docker:/opt/stacks</code>) makes containers start with empty data. Trinity detects this, prints <code>MOUNT MISMATCH</code> in the log and warns in the web UI.</div>
 
     <h2 id="updating-trinity">Updating Trinity</h2>
-    <p>Pull the new source and rebuild: <code>git pull &amp;&amp; docker compose up -d --build</code>. Trinity can also update its own stack from the UI: a short-lived helper container does it, so the update finishes while Trinity restarts. Trinity refuses to stop, take down or delete itself.</p>
+    <p>Pull the new image and recreate the container: <code>docker compose pull &amp;&amp; docker compose up -d</code>. The data folder is kept. Trinity can also update its own stack from the UI: a short-lived helper container does it, so the update finishes while Trinity restarts. Trinity refuses to stop, take down or delete itself.</p>
 
     <h2 id="stacks">Stacks and actions</h2>
     <ul>

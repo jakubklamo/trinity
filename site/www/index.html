@@ -107,7 +107,7 @@
               <div class="label">Overview</div>
               <div class="tiles">
                 <div class="tile w2">
-                  <div class="row"><span class="big">4°</span><span class="d">Partly cloudy · Bratislava</span></div>
+                  <div class="row"><span class="big">4°</span><span class="d">Partly cloudy · Home</span></div>
                   <div class="meter"><span>CPU</span><div class="bar"><i data-w="23%"></i></div><span>23%</span></div>
                   <div class="meter"><span>RAM</span><div class="bar"><i data-w="61%"></i></div><span>19.4/31.7 GB</span></div>
                   <div class="meter"><span>DISK</span><div class="bar"><i data-w="47%"></i></div><span>0.9/1.9 TB</span></div>
@@ -218,8 +218,8 @@
         <h2>Two minutes,<br><span class="dim">one compose file.</span></h2>
         <p class="lead">Anything that runs Docker: a NAS, a mini PC, a Raspberry Pi 4/5 or a VPS.</p>
         <div class="steps" style="margin-top: 34px">
-          <div class="step"><div><h3>Get the source</h3><p>Clone the repository. Its <code>compose.yaml</code> mounts the Docker socket, a data folder and your stacks folder at the same path as on the host.</p></div></div>
-          <div class="step"><div><h3>Build and start</h3><p><code>docker compose up -d --build</code>, then read the temporary admin password from the log.</p></div></div>
+          <div class="step"><div><h3>Get the compose file</h3><p>Download <code>compose.yaml</code> into an empty folder. It mounts the Docker socket, a data folder and your stacks folder at the same path as on the host.</p></div></div>
+          <div class="step"><div><h3>Start</h3><p><code>docker compose up -d</code> pulls the image (x86-64 and ARM64), then read the temporary admin password from the log.</p></div></div>
           <div class="step"><div><h3>Sign in</h3><p>Open <code>https://your-server:6483</code>, choose a password, set up two-factor. Your existing stacks show up right away.</p></div></div>
         </div>
       </div>
@@ -227,20 +227,19 @@
         <div class="code"><pre><span class="c"># compose.yaml</span>
 <span class="k">services</span>:
   <span class="k">trinity</span>:
-    <span class="k">build</span>: <span class="s">.</span>
-    <span class="k">image</span>: <span class="s">trinity:latest</span>
+    <span class="k">image</span>: <span class="s">ghcr.io/jakubklamo/trinity:latest</span>
     <span class="k">container_name</span>: <span class="s">trinity</span>
     <span class="k">restart</span>: <span class="s">unless-stopped</span>
     <span class="k">ports</span>:
       - <span class="s">"6482:6482"</span>   <span class="c"># http</span>
       - <span class="s">"6483:6483"</span>   <span class="c"># https</span>
     <span class="k">environment</span>:
-      <span class="k">TZ</span>: <span class="s">Europe/Bratislava</span>
+      <span class="k">TZ</span>: <span class="s">Etc/UTC</span>  <span class="c"># your time zone</span>
     <span class="k">volumes</span>:
       - <span class="s">/var/run/docker.sock:/var/run/docker.sock</span>
       - <span class="s">./data:/data</span>
       - <span class="s">/opt/stacks:/opt/stacks</span>  <span class="c"># same path as on the host</span></pre></div>
-        <div class="code" data-nocopy><div class="terminal" data-script='[["cmd","git clone <repository> trinity && cd trinity"],["cmd","docker compose up -d --build"],["dim","[+] Running 2/2"],["ok"," ✔ Network trinity_default  Created"],["ok"," ✔ Container trinity        Started"],["cmd","docker logs trinity | grep -A3 \"INITIAL ADMIN\""],["w","  INITIAL ADMIN ACCOUNT"],["dim","  username : admin"],["dim","  password : ••••-••••-••••-••••"]]'></div></div>
+        <div class="code" data-nocopy><div class="terminal" data-script='[["cmd","mkdir trinity && cd trinity"],["cmd","curl -fsSLO https://raw.githubusercontent.com/jakubklamo/trinity/main/compose.yaml"],["cmd","docker compose up -d"],["dim","[+] Running 2/2"],["ok"," ✔ Network trinity_default  Created"],["ok"," ✔ Container trinity        Started"],["cmd","docker logs trinity | grep -A3 \"INITIAL ADMIN\""],["w","  INITIAL ADMIN ACCOUNT"],["dim","  username : admin"],["dim","  password : ••••-••••-••••-••••"]]'></div></div>
       </div>
     </div>
   </section>
@@ -294,7 +293,7 @@
         <details><summary>Can I run it next to Portainer or Dockge?</summary><p>Yes. They all talk to the same Docker. Many people keep the old tool for a while and switch once they trust Trinity.</p></details>
         <details><summary>What happens if an update breaks something?</summary><p>Before every update or edit Trinity takes a snapshot: the compose and <code>.env</code> files plus a tag on every running image. One click restores files and images. Scheduled updates check health afterwards and roll back on their own.</p></details>
         <details><summary>Where is my data, and how do I back up Trinity itself?</summary><p>Everything Trinity knows (accounts, dashboards, monitors, settings, snapshots) lives in its <code>data</code> folder. Back that folder up, or export the configuration as JSON from Settings. Your stacks stay in your stacks folder, untouched.</p></details>
-        <details><summary>How do I update Trinity?</summary><p><code>git pull</code> and <code>docker compose up -d --build</code>, or update its stack from inside Trinity. The data folder is kept; nothing needs to be set up again.</p></details>
+        <details><summary>How do I update Trinity?</summary><p><code>docker compose pull</code> and <code>docker compose up -d</code>, or update its stack from inside Trinity. The data folder is kept; nothing needs to be set up again.</p></details>
         <details><summary>Can Trinity break itself?</summary><p>It refuses to stop, take down or delete its own stack. Updating itself is handed to a short-lived helper container, so the update finishes even while Trinity restarts.</p></details>
         <details><summary>Can my family use just the dashboard?</summary><p>Yes. Give them the viewer role: new viewers see the dashboard only, without Docker. Single sign-on works for them too.</p></details>
         <details><summary>Can I manage more than one server?</summary><p>Yes. Install Trinity on each machine with an agent token and add it to your main one. A picker switches between servers, and one page shows all of them side by side.</p></details>

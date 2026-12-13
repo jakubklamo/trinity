@@ -1,14 +1,14 @@
 services:
   trinity:
-    build: .
-    image: trinity:latest
+    image: ghcr.io/jakubklamo/trinity:latest
+    # build from source instead: clone the repository and replace the line above with "build: "
     container_name: trinity
     restart: unless-stopped
     ports:
       - "6482:6482"   # http
       - "6483:6483"   # https (self-signed unless you provide a certificate)
     environment:
-      TZ: Europe/Bratislava
+      TZ: Etc/UTC   # your time zone, e.g. Europe/Berlin
       # Extra names/IPs for the generated self-signed certificate, e.g. "server.lan,192.168.1.10"
       TRINITY_TLS_NAMES: ""
       # Own certificate: drop fullchain.pem + privkey.pem into ./data/certs (picked up automatically,

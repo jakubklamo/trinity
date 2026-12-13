@@ -4,7 +4,7 @@ const LINKS = {
   home: local ? 'http://localhost:6490/' : 'https://trinityapp.dev/',
   docs: local ? 'http://localhost:6491/' : 'https://docs.trinityapp.dev/',
   demo: 'https://demo.trinityapp.dev/',
-  source: '#install',
+  source: 'https://github.com/jakubklamo/trinity',
 };
 
 document.querySelectorAll('[data-link]').forEach((a) => { const l = LINKS[a.dataset.link]; if (l) a.href = l + (a.dataset.hash ?? ''); });

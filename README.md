@@ -1,6 +1,7 @@
 <p align="center"><img src="assets/brand/png/trinity-icon-256.png" width="120" alt="Trinity"></p>
 <h1 align="center">Trinity</h1>
 <p align="center">Docker manager + homelab dashboard in one container.</p>
+<p align="center"><a href="https://trinityapp.dev">Website</a> · <a href="https://docs.trinityapp.dev">Docs</a></p>
 
 Trinity replaces a Dockge/Portainer + Homarr/Dashy setup with a single, monochrome web app.
 
@@ -84,15 +85,28 @@ Trinity replaces a Dockge/Portainer + Homarr/Dashy setup with a single, monochro
 
 ## Install
 
+Docker with the compose plugin on Linux, x86-64 or ARM64 (Raspberry Pi 4/5 included):
+
 ```bash
-git clone <repository-url> trinity && cd trinity
-docker compose up -d --build
+mkdir trinity && cd trinity
+curl -fsSLO https://raw.githubusercontent.com/jakubklamo/trinity/main/compose.yaml
+docker compose up -d
 docker logs trinity 2>&1 | grep -A8 "INITIAL ADMIN"
 ```
 
 Open `http://<server>:6482` (or `https://<server>:6483`), sign in as `admin` with the temporary password from the log, choose a new password and set up two-factor.
 
 > Passkeys need HTTPS (or `localhost`). Use port 6483 or put Trinity behind your reverse proxy.
+
+### Updating
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Or update its stack from inside Trinity. The `./data` folder keeps everything. Releases: [GitHub releases](https://github.com/jakubklamo/trinity/releases).
+
+To build from source instead, clone this repository and replace `image:` in `compose.yaml` with `build: .`.
 
 ### HTTPS / certificates
 
@@ -178,3 +192,7 @@ cd web && npm i && npm run dev                                                  
 
 The server is TypeScript run directly by Node 24 (type stripping, no build step); `npm run check` type-checks it.
 Icons: edit the SVG masters in `assets/brand/svg`, then `cd tools/icons && npm i && node generate.mjs` regenerates every set (web, Android, Apple, Windows) into `assets/icons` and `web/public`.
+
+## License
+
+[AGPL-3.0](LICENSE). You may use, change and share Trinity freely; if you run a modified version for other people, share your changes under the same license.
