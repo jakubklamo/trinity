@@ -95,19 +95,55 @@ function Palette({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Switches every Docker page between this server and remote agents (shown only when there are some). */
+/**
+ * The Docker servers right under Docker in the sidebar (only when there are remote ones): one click shows that
+ * server's stacks. Past a handful of servers it folds into a picker.
+ */
 function HostPicker() {
   const { data } = useApi<{ hosts: { id: number; name: string }[] }>('/api/hosts');
   const host = useSyncExternalStore(subscribeHost, currentHost);
   const nav = useNavigate();
+  const loc = useLocation();
+  const list = [{ id: 'local', name: 'This server' }, ...(data?.hosts ?? []).map((h) => ({ id: String(h.id), name: h.name }))];
+  // a removed server must not stay picked: every Docker page would wait for it
+  useEffect(() => { if (data && !list.some((h) => h.id === host)) setHost('local'); }, [data, host]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data?.hosts.length) return null;
-  return (
+  const pick = (id: string) => { setHost(id); if (!/^\/(automation|backups|monitor\/metrics)/.test(loc.pathname)) nav('/docker'); };
+  const onServerPage = /^\/docker(\/(stacks|containers|images|volumes|networks|map|logs|system|new)|\/?$)/.test(loc.pathname);
+  if (list.length > 6) return (
     <div className="host-picker">
       <Server width={13} />
-      <select value={host} onChange={(e) => { setHost(e.target.value); if (!/^\/(docker|automation|backups|monitor\/metrics)/.test(location.pathname)) nav('/docker'); }} aria-label="Docker server">
-        <option value="local">This server</option>
-        {data.hosts.map((h) => <option key={h.id} value={String(h.id)}>{h.name}</option>)}
+      <select value={host} onChange={(e) => pick(e.target.value)} aria-label="Docker server">
+        {list.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
       </select>
+    </div>
+  );
+  return (
+    <div className="host-list" role="list" aria-label="Docker servers">
+      {list.map((h) => (
+        <button key={h.id} role="listitem" className={h.id === host ? (onServerPage ? 'active' : 'picked') : ''} onClick={() => pick(h.id)} title={h.id === host ? 'Picked for the Docker pages' : `Show ${h.name}`}>
+          <Server width={12} /><span className="ellipsis">{h.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Docker opens every server at once when there are remote ones, otherwise this server's stacks. */
+function DockerLink() {
+  const { data } = useApi<{ hosts: unknown[] }>('/api/hosts');
+  const loc = useLocation();
+  return <NavLink to={data?.hosts.length ? '/docker/servers' : '/docker'} className={() => (loc.pathname.startsWith('/docker') ? 'active' : '')}><Boxes />Docker</NavLink>;
+}
+
+/** Version and author under the account chip. */
+function Credits() {
+  const { data } = useApi<{ version: string }>('/api/version');
+  return (
+    <div className="credits">
+      <a href="https://github.com/jakubklamo/trinity/releases" target="_blank" rel="noreferrer">v{data?.version ?? '…'}</a>
+      <span>·</span>
+      <span>made by <a href="https://github.com/jakubklamo" target="_blank" rel="noreferrer">jakubklamo</a></span>
     </div>
   );
 }
@@ -141,7 +177,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         <Link to="/" className="brand"><Mark size={30} /><div><b>TRINITY</b><small>homelab control</small></div></Link>
         <nav className="nav col" style={{ gap: 2 }}>
           <NavLink to="/" end className={({ isActive }) => (isActive || loc.pathname.startsWith('/board') ? 'active' : '')}><LayoutGrid />Dashboard</NavLink>
-          {docker && <NavLink to="/docker"><Boxes />Docker</NavLink>}
+          {docker && <DockerLink />}
           {docker && <HostPicker />}
           {docker && <NavLink to="/apps"><Store />Apps</NavLink>}
           {docker && <NavLink to="/domains"><Globe />Domains</NavLink>}
@@ -172,6 +208,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <div className="sep" />
           <button onClick={logout}><LogOut />Sign out</button>
         </Menu>
+        <Credits />
       </aside>
       <div className="main">
         <header className="topbar">

@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { api, setCached, cached } from './api.ts';
 import { useApi } from './hooks.ts';
 
-export interface Prefs { theme?: string; hiddenStacks?: string[]; collapsedStacks?: string[]; stacksCompact?: boolean; showHidden?: boolean }
+export interface Prefs { theme?: string; hiddenStacks?: string[]; collapsedStacks?: string[]; stacksCompact?: boolean; showHidden?: boolean; latency?: boolean }
 const KEY = '/api/account/prefs';
 
 /** Per-user preferences stored on the server, so they follow the user to every device. */

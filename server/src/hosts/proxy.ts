@@ -13,7 +13,8 @@ export const getHost = (id: number) => db.prepare('SELECT * FROM hosts WHERE id 
 const PROXIED = /^\/api\/(stacks|stacks-bulk|containers|jobs|updates|docker|resources|backup|schedules|metrics|system|events)(\/|\?|$)/;
 
 export const hostOf = (req: FastifyRequest) => {
-  const h = req.headers['x-trinity-host'] ?? (req.query as { host?: string } | undefined)?.host;
+  // ?host= wins over the header: the dashboard asks with ?host=local whatever server the Docker pages show
+  const h = (req.query as { host?: string } | undefined)?.host ?? req.headers['x-trinity-host'];
   return h && h !== 'local' ? Number(h) : null;
 };
 

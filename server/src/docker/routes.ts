@@ -370,6 +370,8 @@ export default async function dockerRoutes(app: FastifyInstance) {
       arch: info.Architecture, cpus: info.NCPU, memory: info.MemTotal, name: info.Name,
       containers: { total: info.Containers, running: info.ContainersRunning, paused: info.ContainersPaused, stopped: info.ContainersStopped },
       images: info.Images, storageDriver: info.Driver,
+      // whether Docker can enforce memory / CPU limits here (the kernel's cgroup controllers)
+      limits: { memory: info.MemoryLimit !== false, cpu: info.CpuCfsQuota !== false, swap: info.SwapLimit !== false, cgroup: info.CgroupVersion ?? '', os: info.OperatingSystem ?? '' },
     };
   });
 

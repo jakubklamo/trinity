@@ -107,3 +107,9 @@ if (docLinks.length) {
   addEventListener('scroll', spy, { passive: true });
   spy();
 }
+
+// Contact address: never in the page as text. Rebuilt from reversed character codes only when someone
+// points at, focuses or clicks a link, so crawlers reading the HTML (or running it once) find no address.
+const MAIL = [118, 101, 100, 46, 112, 112, 97, 121, 116, 105, 110, 105, 114, 116, 64, 116, 99, 97, 116, 110, 111, 99];
+const mailTo = (a) => { if (!a.href.startsWith('mailto:')) { const m = String.fromCharCode(...MAIL.slice().reverse()); a.href = 'mail' + 'to:' + m; a.title = m; } };
+document.querySelectorAll('a[data-mail]').forEach((a) => ['pointerenter', 'focus', 'touchstart'].forEach((e) => a.addEventListener(e, () => mailTo(a), { passive: true })));

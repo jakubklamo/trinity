@@ -11,14 +11,14 @@ import { bytes } from '../../format.ts';
 interface Limits { support: { memory: boolean; cpu: boolean; swap: boolean; cgroup: string; os: string }; project?: string; service?: string; editable: boolean; self: boolean; running: { memory: number | null; cpus: number | null }; inCompose: { memory: string | null; cpus: number | null } | null }
 
 /** Memory and CPU limits of a container, kept in its compose file. */
-export default function LimitsCard({ id }: { id: string }) {
+export default function LimitsCard({ id, title, help = true }: { id: string; title?: string; help?: boolean }) {
   const { data, reload } = useApi<Limits>(`/api/containers/${id}/limits`);
   const { can } = useAuth();
   const [edit, setEdit] = useState(false);
   if (!data) return null;
   return (
     <div className="card" style={{ marginTop: 14 }}>
-      <div className="card-head"><Gauge width={16} /><h3 className="grow">Limits</h3>
+      <div className="card-head"><Gauge width={16} /><h3 className="grow">{title ? <>Limits <span className="mono dim" style={{ fontWeight: 400 }}>{title}</span></> : 'Limits'}</h3>
         {can('operator') && data.editable && <button className="btn sm" onClick={() => setEdit(true)}><Pencil />Change</button>}</div>
       <div className="card-body row wrap" style={{ gap: 28, fontSize: 13 }}>
         <span><span className="dim">Memory </span><b className="mono">{data.running.memory ? bytes(data.running.memory) : 'no limit'}</b></span>
@@ -26,7 +26,7 @@ export default function LimitsCard({ id }: { id: string }) {
         {!data.editable && <span className="dim">{data.project ? 'The compose file is not reachable, so limits cannot be changed here.' : 'Not part of a compose stack.'}</span>}
         {data.editable && !data.running.memory && <span className="dim">A memory limit keeps one runaway container from taking the whole server down. Trinity warns at 90% of a limit.</span>}
       </div>
-      {(!data.support.memory || !data.support.cpu) && <CgroupHelp s={data.support} />}
+      {help && (!data.support.memory || !data.support.cpu) && <CgroupHelp s={data.support} />}
       {edit && <Editor id={id} l={data} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); reload(); }} />}
     </div>
   );
@@ -61,7 +61,7 @@ function Editor({ id, l, onClose, onSaved }: { id: string; l: Limits; onClose: (
 }
 
 /** Shown when the kernel does not offer memory / CPU limits to Docker, with the usual way to turn them on. */
-function CgroupHelp({ s }: { s: Limits['support'] }) {
+export function CgroupHelp({ s }: { s: Limits['support'] }) {
   const pi = /raspbian|raspberry/i.test(s.os) || /debian/i.test(s.os);
   return (
     <div className="card-body" style={{ borderTop: '1px solid var(--line)' }}>

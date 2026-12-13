@@ -5,7 +5,7 @@ import { useDialog, useToast } from '../../ui/Feedback.tsx';
 import { Menu, Dot } from '../../ui/Bits.tsx';
 import { useApi } from '../../hooks.ts';
 import { speed, eta } from '../../format.ts';
-import { AppIcon } from './Tiles.tsx';
+import { AppIcon, Latency } from './Tiles.tsx';
 import type { Tile } from '../../types.ts';
 
 export interface ActionDef { id: string; label: string; confirm?: string; param?: 'entity' }
@@ -42,6 +42,7 @@ export function IntegrationTile({ t }: { t: Tile }) {
     <div className="whead">
       {info && <AppIcon icon={info.icon} title={info.name} />}
       <b className="ellipsis grow">{t.title || info?.name || '…'}</b>
+      <Latency ms={(data as { _ms?: number } | undefined)?._ms} />
       {extra}
       {can('operator') && menuActions.length > 0 && (
         <span onClick={(e) => e.preventDefault()}>

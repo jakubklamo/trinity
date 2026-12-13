@@ -28,6 +28,9 @@ function summarize(sys: SystemResp, st: StacksResp, info: InfoResp | null) {
     stacks: { total: st.stacks.length, running: count('running'), partial: count('partial'), stopped: count('stopped') + count('inactive') },
     updates: st.stacks.reduce((n, s) => n + s.updates, 0),
     problems,
+    // what runs where, for the all-servers page
+    list: st.stacks.map((s) => ({ name: s.name, status: s.status, updates: s.updates, running: s.containers.filter((c) => c.state === 'running').length, total: s.containers.length })),
+    standalone: st.standalone.map((c) => ({ name: c.name, state: c.state })),
   };
 }
 

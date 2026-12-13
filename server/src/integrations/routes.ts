@@ -105,7 +105,13 @@ export default async function integrationRoutes(app: FastifyInstance) {
     if (hit && Date.now() - hit.at < 8000) { if (hit.error) fail(502, hit.error); return hit.data; }
     const row = load(id);
     const adapter = ADAPTERS[row.type] ?? fail(400, 'Unknown integration type');
-    if (!inflight.has(id)) inflight.set(id, adapter.fetch(toIntegration(row)).finally(() => inflight.delete(id)));
+    if (!inflight.has(id)) {
+      const t0 = performance.now();
+      // _ms: how long the service took to answer, shown on the tile
+      inflight.set(id, adapter.fetch(toIntegration(row))
+        .then((d) => (d && typeof d === 'object' && !Array.isArray(d) ? { ...(d as object), _ms: Math.round(performance.now() - t0) } : d))
+        .finally(() => inflight.delete(id)));
+    }
     try {
       const data = await inflight.get(id);
       cache.set(id, { at: Date.now(), data });

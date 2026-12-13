@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { THEMES, currentTheme, setTheme, type ThemeId } from '../../theme.ts';
 import { Mark } from '../../ui/Logo.tsx';
+import { Switch } from '../../ui/Bits.tsx';
+import { usePrefs } from '../../prefs.ts';
 
 export default function Appearance() {
   const [cur, setCur] = useState<ThemeId>(currentTheme());
+  const [prefs, setPrefs] = usePrefs();
   return (
     <div className="col" style={{ gap: 16 }}>
       <p className="dim" style={{ margin: 0, fontSize: 13 }}>Stored in this browser. Monochrome is Trinity's own look.</p>
@@ -25,6 +28,10 @@ export default function Appearance() {
             </div>
           </button>
         ))}
+      </div>
+      <div className="card card-body row" style={{ gap: 12 }}>
+        <div className="grow"><b style={{ fontWeight: 500 }}>Response times on tiles</b><div className="dim" style={{ fontSize: 12 }}>How fast each app and integration answered, in milliseconds. Synced to your account.</div></div>
+        <Switch on={prefs.latency !== false} onChange={(v) => setPrefs({ latency: v })} label="Response times on tiles" />
       </div>
     </div>
   );

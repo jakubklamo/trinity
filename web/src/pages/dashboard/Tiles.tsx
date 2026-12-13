@@ -10,6 +10,10 @@ import { bytes, bytesPair, duration } from '../../format.ts';
 import type { Container, Stack, Tile } from '../../types.ts';
 import { IntegrationTile } from './Widgets.tsx';
 import { Beats } from '../../ui/Chart.tsx';
+
+// Tiles show this server, never the one picked for the Docker pages.
+const LOCAL = '?host=local';
+import { usePrefs } from '../../prefs.ts';
 import { statusDot, pctText, type Monitor } from '../monitor/shared.tsx';
 
 export const TILE_TYPES: { type: Tile['type']; label: string; w: number; h: number; hint: string }[] = [
@@ -73,6 +77,13 @@ export function TileBody({ t, status, editing }: { t: Tile; status?: Status; edi
   }
 }
 
+/** Response time, coloured: quick, slow, very slow. */
+export function Latency({ ms }: { ms?: number }) {
+  const [prefs] = usePrefs();
+  if (ms === undefined || prefs.latency === false) return null;
+  return <span className="latency" style={{ color: ms < 300 ? undefined : ms < 1000 ? 'var(--warn)' : 'var(--danger)' }}>{ms}ms</span>;
+}
+
 function AppTile({ t, st }: { t: Tile; st?: Status[string] }) {
   return (
     <>
@@ -83,7 +94,7 @@ function AppTile({ t, st }: { t: Tile; st?: Status[string] }) {
       </div>
       {t.ping !== false && st && (
         <span className="corner" title={st.ok ? `HTTP ${st.status}` : st.error ?? `HTTP ${st.status}`}>
-          {st.ok && st.ms !== undefined && <span>{st.ms}ms</span>}<Dot state={st.ok ? 'running' : 'down'} />
+          {st.ok && <Latency ms={st.ms} />}<Dot state={st.ok ? 'running' : 'down'} />
         </span>
       )}
     </>
@@ -104,7 +115,7 @@ function ClockTile({ t }: { t: Tile }) {
 }
 
 function SystemTile({ tall }: { tall: boolean }) {
-  const { data } = useApi<{ cpu: number; cores: number; memory: { total: number; used: number }; disks: { path: string; total: number; used: number }[]; uptime: number; hostname: string }>('/api/system', { interval: 5000 });
+  const { data } = useApi<{ cpu: number; cores: number; memory: { total: number; used: number }; disks: { path: string; total: number; used: number }[]; uptime: number; hostname: string }>(`/api/system${LOCAL}`, { interval: 5000 });
   if (!data) return <div className="col" style={{ gap: 10, justifyContent: 'center', height: '100%' }}><div className="sk line" /><div className="sk line" /><div className="sk line" /></div>;
   const disk = data.disks[0];
   const rows: [string, number, string][] = [
@@ -134,7 +145,7 @@ function SearchTile({ t, editing }: { t: Tile; editing: boolean }) {
 
 function useStacks() {
   const { docker } = useAuth();
-  return useApi<{ stacks: Stack[]; standalone: Container[] }>(docker ? '/api/stacks' : null, { interval: 15000 }).data;
+  return useApi<{ stacks: Stack[]; standalone: Container[] }>(docker ? `/api/stacks${LOCAL}` : null, { interval: 15000 }).data;
 }
 
 function ContainerTile({ t, editing }: { t: Tile; editing: boolean }) {
@@ -144,7 +155,7 @@ function ContainerTile({ t, editing }: { t: Tile; editing: boolean }) {
   const c = data && [...data.stacks.flatMap((s) => s.containers), ...data.standalone].find((x) => x.name === t.container);
   const act = async (a: string) => {
     if (!c) return;
-    try { await api.post(`/api/containers/${c.id}/actions/${a}`); toast.ok(`${c.name}: ${a}`); revalidate('/api/stacks'); } catch (e) { toast.error(e); }
+    try { await api.post(`/api/containers/${c.id}/actions/${a}${LOCAL}`); toast.ok(`${c.name}: ${a}`); revalidate(`/api/stacks${LOCAL}`); } catch (e) { toast.error(e); }
   };
   return (
     <div className="col" style={{ gap: 8, height: '100%', justifyContent: 'center' }}>
@@ -234,7 +245,7 @@ function MachineTile({ t }: { t: Tile }) {
 function TopTile({ t }: { t: Tile }) {
   const { docker } = useAuth();
   const [by, setBy] = useState<'mem' | 'cpu'>('mem');
-  const { data } = useApi<{ name: string; cpu: number[]; mem: number[] }[]>(docker ? '/api/metrics/containers' : null, { interval: 60000 });
+  const { data } = useApi<{ name: string; cpu: number[]; mem: number[] }[]>(docker ? `/api/metrics/containers${LOCAL}` : null, { interval: 60000 });
   const list = (data ?? []).map((c) => ({ name: c.name, cpu: c.cpu.at(-1) ?? 0, mem: c.mem.at(-1) ?? 0 })).sort((a, b) => b[by] - a[by]).slice(0, (t.h ?? 2) > 1 ? 7 : 3);
   const max = Math.max(1, ...list.map((x) => x[by]));
   return (

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
-import { MoreHorizontal, Activity, ScrollText, FileCode2, KeyRound, History, Lock, Save, Rocket, CheckCircle2, Trash2, Camera, RotateCcw, Eye, FileText, ExternalLink, ShieldCheck, ArrowUpCircle, Copy, Plug } from 'lucide-react';
+import { MoreHorizontal, Activity, ScrollText, FileCode2, KeyRound, History, Lock, Save, Rocket, CheckCircle2, Trash2, Camera, RotateCcw, Eye, FileText, ExternalLink, ShieldCheck, ArrowUpCircle, Copy, Plug, Gauge } from 'lucide-react';
 import { api, revalidate, ApiError } from '../../api.ts';
 import { currentHost } from '../../host.ts';
 import { useApi, useLive } from '../../hooks.ts';
@@ -12,6 +12,7 @@ import Logs from '../../ui/Logs.tsx';
 import { ago, bytes, dateTime } from '../../format.ts';
 import type { Snapshot, Stack } from '../../types.ts';
 import { useStacksMount, mountWarning, MountBanner } from './mount.tsx';
+import LimitsCard from './LimitsCard.tsx';
 import { STACK_ACTIONS, useStackAction, statusLabel, PortLinks, allowed, type StackAction } from './actions.tsx';
 const ChangelogModal = lazy(() => import('../../ui/Changelog.tsx'));
 
@@ -46,6 +47,7 @@ export default function StackPage() {
     { id: 'logs', label: 'Logs', icon: ScrollText, show: true },
     { id: 'compose', label: 'Compose', icon: FileCode2, show: can('operator') },
     { id: 'env', label: '.env', icon: KeyRound, show: can('operator') },
+    { id: 'limits', label: 'Limits', icon: Gauge, show: true },
     { id: 'snapshots', label: 'Snapshots', icon: History, show: can('operator') },
   ].filter((t) => t.show);
 
@@ -90,6 +92,9 @@ export default function StackPage() {
         {tab === 'compose' && <ComposeTab name={name} onSaved={reload} />}
         {tab === 'env' && <EnvTab name={name} />}
         {tab === 'snapshots' && <SnapshotsTab name={name} />}
+        {tab === 'limits' && (s?.containers.length
+          ? s.containers.map((c, i) => <LimitsCard key={c.id} id={c.id} title={c.service ?? c.name} help={i === 0} />)
+          : <div className="card"><Empty icon={<Gauge />}>Limits are set per service once the stack has run. Start it, or set them for every service when deploying from Apps.</Empty></div>)}
       </div>
     </div>
   );

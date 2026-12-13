@@ -16,7 +16,7 @@ export default function TileEditor({ tile, onSave, onClose }: { tile: Tile; onSa
   const [t, setT] = useState<Tile>(tile);
   const set = (p: Partial<Tile>) => setT((x) => ({ ...x, ...p }));
   const isNew = !t.type;
-  const { data: stacks } = useApi<{ stacks: Stack[]; standalone: Container[] }>(t.type === 'container' || t.type === 'stack' ? '/api/stacks' : null);
+  const { data: stacks } = useApi<{ stacks: Stack[]; standalone: Container[] }>(t.type === 'container' || t.type === 'stack' ? '/api/stacks?host=local' : null);
   const containers = stacks ? [...stacks.stacks.flatMap((s) => s.containers), ...stacks.standalone].map((c) => c.name).sort() : [];
 
   if (isNew) {
@@ -84,7 +84,7 @@ export default function TileEditor({ tile, onSave, onClose }: { tile: Tile; onSa
       )}
       {t.type === 'weather' && (
         <div className="grid cols-3">
-          <label className="field"><span>Place</span><input className="input" placeholder="e.g. Bratislava or 48.15,17.11" value={t.place ?? ''} onChange={(e) => set({ place: e.target.value || undefined })} /></label>
+          <label className="field"><span>Place</span><input className="input" placeholder="e.g. Berlin or 52.52,13.40" value={t.place ?? ''} onChange={(e) => set({ place: e.target.value || undefined })} /></label>
           <label className="field"><span>Label <span className="dim">(optional)</span></span><input className="input" value={t.title ?? ''} onChange={(e) => set({ title: e.target.value })} /></label>
           <label className="field"><span>Units</span><select className="input" value={t.units ?? 'c'} onChange={(e) => set({ units: e.target.value as 'c' | 'f' })}><option value="c">°C, km/h</option><option value="f">°F, mph</option></select></label>
         </div>

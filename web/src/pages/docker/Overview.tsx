@@ -12,7 +12,11 @@ interface Row {
   docker?: string | null; dockerError?: string | null; containers?: { running: number; total: number };
   stacks?: { total: number; running: number; partial: number; stopped: number }; updates?: number;
   problems?: { name: string; stack: string | null; why: string }[];
+  list?: { name: string; status: string; updates: number; running: number; total: number }[];
+  standalone?: { name: string; state: string }[];
 }
+
+const DOT: Record<string, string> = { running: 'running', partial: 'restarting', stopped: 'exited', inactive: 'exited' };
 
 function Meter({ label, v, text }: { label: string; v: number; text: string }) {
   return <div className="meter"><span className="dim">{label}</span><div className="bar"><i style={{ width: `${Math.min(100, Math.max(0, v))}%` }} /></div><span>{text}</span></div>;
@@ -58,6 +62,18 @@ export default function Overview() {
                   <div><b>{r.stacks!.running}<span className="dim">/{r.stacks!.total}</span></b><span>stacks up</span></div>
                   <div role="button" style={{ cursor: r.updates ? 'pointer' : undefined }} onClick={() => r.updates && open(r.id)}><b>{r.updates}</b><span><ArrowUpCircle width={11} /> updates</span></div>
                 </div>
+                {!!r.list?.length && (
+                  <div className="stack-mini">
+                    {r.list.map((s) => (
+                      <button key={s.name} onClick={() => open(r.id, `/docker/stacks/${encodeURIComponent(s.name)}`)} title={`${s.name}: ${s.running}/${s.total} running`}>
+                        <Dot state={DOT[s.status] ?? 'exited'} /><span className="ellipsis grow">{s.name}</span>
+                        {s.updates > 0 && <ArrowUpCircle width={11} style={{ color: 'var(--info)', flex: 'none' }} />}
+                        <span className="dim mono">{s.running}/{s.total}</span>
+                      </button>
+                    ))}
+                    {!!r.standalone?.length && <span className="dim" style={{ fontSize: 11.5, padding: '2px 6px' }}>+ {r.standalone.length} container{r.standalone.length > 1 ? 's' : ''} outside stacks</span>}
+                  </div>
+                )}
                 {!!r.problems?.length && (
                   <div className="col" style={{ gap: 4 }}>
                     {r.problems.slice(0, 5).map((p) => (
