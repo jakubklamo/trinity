@@ -14,6 +14,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="cube" viewBox="250 250 524 524"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="#8c8c8c" stroke-width="18" d="M512 365 639 438.5V585.5L512 659 385 585.5V438.5ZM512 258V365M292 639 385 585.5M732 639 639 585.5"/><path stroke="#ececec" stroke-width="30" d="M512 258 732 385V639L512 766 292 639V385ZM292 385 512 512 732 385M512 512V766"/></g></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></g></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></g></symbol>
     <symbol id="i-activity" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
@@ -46,6 +47,7 @@
     <a data-link="home" data-hash="#compare" href="#">Compare</a>
     <a data-link="home" data-hash="#faq" href="#">FAQ</a>
   </nav>
+  <a class="btn sm gh" data-link="source" href="#" aria-label="Trinity on GitHub"><svg><use href="#i-github"/></svg><span>GitHub</span></a>
   <a class="btn sm primary" href="#install">Install<svg><use href="#i-arrow"/></svg></a>
 </header>
 
@@ -140,6 +142,7 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
       <li>Actions go into a <b>task queue</b> on the server and run in order, never two on the same stack. You can click update on ten services and close the tab.</li>
       <li><b>Recreate</b> (down + up) clears stuck containers; Trinity points it out when one loops.</li>
       <li>Compose editor with validation, <code>.env</code> editor behind a password check, live logs coloured by level.</li>
+      <li><b>Terminal</b> on a container: a shell (bash if the image has it, otherwise sh) for the owner and the users the owner allows. See <a href="#users">Users and roles</a>.</li>
       <li>New stacks from scratch, from a template, or by pasting a <code>docker run</code> command.</li>
     </ul>
 
@@ -151,7 +154,15 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
     <p>In <b>Automation</b> you schedule (cron): updates of all stacks, only those with updates, or chosen ones, with a health check and <b>automatic rollback</b>; restart, recreate or pull a stack; update checks; image pruning; backups; security scans; and, for the owner only, a command inside a container.</p>
 
     <h2 id="apps">Apps and templates</h2>
-    <p><b>Apps</b> is a catalog of 70+ ready stacks (media, photos, files, passwords, DNS, VPN, proxies, monitoring, notifications, home automation, AI, games). The deploy form fills in free ports, generates passwords, sets your time zone and writes the values into <code>.env</code>. Save any of your stacks as a template from its compose tab.</p>
+    <p><b>Apps</b> is a catalog of 85+ ready stacks (media, photos, files, passwords, DNS, VPN, proxies, monitoring, notifications, home automation, AI, web, games). The deploy form fills in free ports, generates passwords, sets your time zone and writes the values into <code>.env</code>. Save any of your stacks as a template from its compose tab.</p>
+    <ul>
+      <li><b>Server</b>: with more servers, pick where the stack goes. Cards show where an app already runs.</li>
+      <li><b>Environment</b>: extra variables per service, written into its <code>environment:</code>.</li>
+      <li><b>Limits</b>: memory and CPU for every service, never more than the server has.</li>
+      <li><b>Domain</b>: with Nginx Proxy Manager connected, add a domain, certificate and local DNS record in the same step.</li>
+      <li>Turn off <b>Start it now</b> to only create the stack and start it later.</li>
+      <li><b>Several in one stack</b> deploys a few apps together, each with its own folder.</li>
+    </ul>
 
     <h2 id="resources">Images, volumes, networks</h2>
     <ul>
@@ -169,13 +180,13 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
     <p><b>Docker → Logs</b> searches the logs of all containers at once (text or regular expression, from 15 minutes to 7 days). <b>Log alerts</b> follow the live logs and notify you when a line matches, at most once per cooldown. Out-of-memory kills are always reported.</p>
 
     <h2 id="limits">Limits and usage</h2>
-    <p>Set memory and CPU limits per service on the container's Usage tab. They are written into the compose file (after a snapshot) and the service is recreated to apply them. Trinity warns at 90% of a memory limit. CPU, memory and network history is kept per container for 35 days; <b>Monitor → Metrics</b> shows the top consumers.</p>
+    <p>Set memory and CPU limits per service on the container's Usage tab or the stack's Limits tab, up to the cores and memory the server has. They are written into the compose file (after a snapshot) and the service is recreated to apply them. Trinity warns at 90% of a memory limit. CPU, memory and network history is kept per container for 35 days; <b>Monitor → Metrics</b> shows the top consumers.</p>
 
     <h2 id="multi-host">More servers</h2>
     <p>Install Trinity on each other machine and give it an agent token of at least 24 characters:</p>
     <div class="code"><pre>    <span class="k">environment</span>:
       <span class="k">TRINITY_AGENT_TOKEN</span>: <span class="s">"&lt;long random token&gt;"</span></pre></div>
-    <p>Add it in <b>Settings → Servers</b> of your main Trinity (the page generates the token and snippet). A server picker appears under Docker; everything Docker-related then works on the chosen machine, with your role and <code>.env</code> permission enforced there too. <b>Docker → Servers</b> shows all machines side by side.</p>
+    <p>Add it in <b>Settings → Servers</b> of your main Trinity (the page generates the token and snippet). A server picker appears under Docker; everything Docker-related then works on the chosen machine, with your role and <code>.env</code> permission enforced there too. <b>Docker → Servers</b> shows all machines side by side, with a link to each one's metrics and a button that adds a <b>server monitor</b> (down, Docker not answering, disk or memory nearly full).</p>
     <div class="callout warn">The token gives full control of Docker on that machine. Reach agents over HTTPS (port 6483) or a private network.</div>
 
     <h2 id="backups">Backups</h2>
@@ -191,19 +202,19 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
       <span class="k">trinity.group</span>: Media</pre></div>
 
     <h2 id="integrations">Integrations</h2>
-    <p>Live widgets with credentials kept on the server: qBittorrent, Transmission, Deluge, SABnzbd, Jellyfin, Emby, Plex, Tautulli, Overseerr, Jellyseerr, Immich, Audiobookshelf, Navidrome, Frigate, Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Bazarr, Pi-hole, AdGuard Home, Home Assistant, Uptime Kuma, Proxmox VE, Glances, Scrutiny, Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea, NZBGet, Gotify, Komga, Netdata, Traefik, Healthchecks, Technitium DNS, Proxmox Backup Server, OctoPrint, and a <b>custom JSON API</b> for anything else. Some widgets have actions, such as pausing downloads or toggling a light.</p>
+    <p>Live widgets with credentials kept on the server: qBittorrent, Transmission, Deluge, SABnzbd, Jellyfin, Emby, Plex, Tautulli, Overseerr, Jellyseerr, Immich, Audiobookshelf, Navidrome, Frigate, Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Bazarr, Pi-hole, AdGuard Home, Home Assistant, Uptime Kuma, Proxmox VE, Glances, Scrutiny, Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea, NZBGet, Gotify, Komga, Netdata, Traefik, Healthchecks, Technitium DNS, Proxmox Backup Server, OctoPrint, Ollama, Grafana, Prometheus, Beszel, Mealie, Vikunja, FreshRSS, and a <b>custom JSON API</b> for anything else. Some widgets have actions, such as pausing downloads or toggling a light.</p>
 
     <h2 id="monitors">Monitors and status pages</h2>
-    <p>Checks for HTTP(S) with status codes and keywords, TCP ports, ping, DNS records, TLS certificate expiry, Docker containers (running and healthy) and heartbeat URLs for cron jobs. Each has retries, response time charts and uptime over 24 hours to 90 days. Public <b>status pages</b> at <code>/status/&lt;name&gt;</code> show the monitors you choose.</p>
+    <p>Checks for HTTP(S) with status codes and keywords, TCP ports, ping, DNS records, TLS certificate expiry, Docker containers (running and healthy), Trinity servers (up, Docker answering, disk and memory) and heartbeat URLs for cron jobs. Each has retries, response time charts and uptime over 24 hours to 90 days. Public <b>status pages</b> at <code>/status/&lt;name&gt;</code> show the monitors you choose.</p>
 
     <h2 id="notifications">Notifications</h2>
     <p>Discord, Telegram, Slack / Mattermost, ntfy, Gotify, Pushover, email (one SMTP server in Settings → SMTP) and JSON webhooks. Each channel picks its events: updates, containers, tasks, security, monitors, system and backups.</p>
 
     <h2 id="domains">Domains</h2>
-    <p>Connect Nginx Proxy Manager once (accounts with 2FA work: enter the code, or save the 2FA secret). <b>Domains</b> then lists proxy hosts, and Traefik or Caddy label routes, with the container behind each and the days left on its certificate. Add a domain for a container: forward over a shared Docker network or a published port, with a new Let's Encrypt certificate or an existing wildcard one. Trinity warns when a certificate has 10 days or less.</p>
+    <p>Connect Nginx Proxy Manager once (accounts with 2FA work: enter the code, or save the 2FA secret). <b>Domains</b> then lists proxy hosts, and Traefik or Caddy label routes, with the container behind each and the days left on its certificate. Add a domain for a container: forward over a shared Docker network or a published port, with a new Let's Encrypt certificate or any certificate already in NPM, custom ones included. Edit a proxy host, switch it on or off, and see every certificate with its expiry and the domains using it under <b>Certificates</b>. Trinity warns when a certificate has 10 days or less.</p>
 
     <h2 id="local-dns">Local DNS</h2>
-    <p>Connect AdGuard Home and / or Pi-hole 6 under <b>Domains → Local DNS</b>. New domains then also get a local record (name → LAN IP of your proxy) on every connected DNS server, and the domain list shows which names already have one. With 2FA on Pi-hole, use an app password.</p>
+    <p>Connect AdGuard Home and / or Pi-hole 6 under <b>Domains → Local DNS</b>. New domains then also get a local record (name → LAN IP of your proxy) on every connected DNS server, and the domain list shows which names already have one. Click a record's IP to change it; the Local DNS window lists every record to change or delete. With 2FA on Pi-hole, use an app password.</p>
 
     <h2 id="users">Users and roles</h2>
     <table>
@@ -212,7 +223,7 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
       <tr><td><code>operator</code></td><td>Run actions, edit stacks, deploy apps.</td></tr>
       <tr><td><code>admin</code></td><td>Everything, including users and settings. Two-factor is required.</td></tr>
     </table>
-    <p>Per user you can also turn <b>Docker access</b> off (dashboard only) and allow <code>.env</code> files. Every sign-in, edit and <code>.env</code> read lands in the audit log.</p>
+    <p>Per user you can also turn <b>Docker access</b> off (dashboard only) and allow <code>.env</code> files. The <b>shell</b> in containers belongs to the owner (the first admin); only the owner can give it to operators or admins, and it always asks for the password first. Every sign-in, edit, <code>.env</code> read and shell session lands in the audit log.</p>
 
     <h2 id="two-factor">Two-factor and passkeys</h2>
     <p>Authenticator app codes (TOTP), passkeys (also for password-less sign-in) and recovery codes. Required for admins, optional for others, or required for everyone with one switch.</p>
@@ -263,6 +274,7 @@ docker exec -it trinity trinity reset-mfa admin        <span class="c"># removes
   <div class="wrap">
     <span class="brand" style="font-size: 12px"><svg><use href="#cube"/></svg>TRINITY</span>
     <span>Docker · Dashboard · Monitor<a data-link="home" href="#">Home</a><a data-link="home" data-hash="#compare" href="#">Compare</a><a data-mail href="#">Contact</a></span>
+    <small class="legal">© 2026 jakubklamo · Free software under the <a href="https://github.com/jakubklamo/trinity/blob/main/LICENSE" rel="license">AGPL-3.0</a></small>
   </div>
 </footer>
 <script src="assets/site.js"></script>

@@ -17,7 +17,7 @@ import { Avatar } from './ui/Avatar.tsx';
 import { Menu, Dot } from './ui/Bits.tsx';
 import type { Board, Stack } from './types.ts';
 
-const LABELS: Record<string, string> = { apps: 'Apps', domains: 'Domains', images: 'Images', volumes: 'Volumes', networks: 'Networks', map: 'Network map', automation: 'Automation', backups: 'Backups', monitor: 'Monitor', metrics: 'Metrics', 'status-pages': 'Status pages', docker: 'Docker', stacks: 'Stacks', containers: 'Containers', settings: 'Settings', board: 'Dashboard', new: 'New stack', compose: 'Compose', env: '.env', logs: 'Logs', snapshots: 'Snapshots', info: 'Details', stats: 'Usage', users: 'Users', system: 'System', servers: 'Servers', sso: 'Single sign-on', smtp: 'SMTP', notifications: 'Notifications', appearance: 'Appearance', integrations: 'Integrations' };
+const LABELS: Record<string, string> = { apps: 'Apps', domains: 'Domains', images: 'Images', volumes: 'Volumes', networks: 'Networks', map: 'Network map', terminal: 'Terminal', automation: 'Automation', backups: 'Backups', monitor: 'Monitor', metrics: 'Metrics', 'status-pages': 'Status pages', docker: 'Docker', stacks: 'Stacks', containers: 'Containers', settings: 'Settings', board: 'Dashboard', new: 'New stack', compose: 'Compose', env: '.env', logs: 'Logs', snapshots: 'Snapshots', info: 'Details', stats: 'Usage', users: 'Users', system: 'System', servers: 'Servers', sso: 'Single sign-on', smtp: 'SMTP', notifications: 'Notifications', appearance: 'Appearance', integrations: 'Integrations' };
 
 function Crumbs() {
   const { pathname } = useLocation();
@@ -174,7 +174,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     <div className="shell">
       <Backdrop />
       <aside ref={side} className={`sidebar${open ? ' open' : ''}`}>
-        <Link to="/" className="brand"><Mark size={30} /><div><b>TRINITY</b><small>homelab control</small></div></Link>
+        <Link to="/" className="brand"><Mark size={30} live /><div><b>TRINITY</b><small>homelab control</small></div></Link>
         <nav className="nav col" style={{ gap: 2 }}>
           <NavLink to="/" end className={({ isActive }) => (isActive || loc.pathname.startsWith('/board') ? 'active' : '')}><LayoutGrid />Dashboard</NavLink>
           {docker && <DockerLink />}

@@ -75,7 +75,7 @@ function Monitors() {
                 <Dot state={statusDot(m.status)} title={statusText(m.status)} />
                 <div style={{ minWidth: 0 }}>
                   <b className="ellipsis" style={{ display: 'block', fontWeight: 500 }}>{m.name}</b>
-                  <span className="dim mono ellipsis" style={{ display: 'block', fontSize: 11 }}>{m.type === 'push' ? 'push heartbeat' : m.target}</span>
+                  <span className="dim mono ellipsis" style={{ display: 'block', fontSize: 11 }}>{m.type === 'push' ? 'push heartbeat' : m.type === 'server' ? 'Trinity server' : m.target}</span>
                 </div>
                 <Beats list={m.recent} />
                 <Sparkline values={m.recent.map((b) => b.ping)} width={70} />

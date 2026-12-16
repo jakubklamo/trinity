@@ -16,7 +16,8 @@ const KNOWN: [string, RegExp, number][] = [
   ['nextcloud', /(^|\/)nextcloud$/, 80], ['paperless', /paperless-ngx/, 8000], ['syncthing', /syncthing/, 8384], ['linkding', /linkding/, 9090],
   ['changedetection', /changedetection/, 5000], ['forgejo', /forgejo|gitea\/gitea/, 3000], ['gotify', /gotify\/server/, 80], ['komga', /komga/, 25600],
   ['netdata', /netdata\/netdata/, 19999], ['traefik', /(^|\/)traefik$/, 8080], ['healthchecks', /healthchecks/, 8000], ['technitium', /technitium\/dns-server/, 5380],
-  ['octoprint', /octoprint/, 80],
+  ['octoprint', /octoprint/, 80], ['ollama', /ollama\/ollama/, 11434], ['grafana', /grafana\/grafana/, 3000], ['prometheus', /prom\/prometheus/, 9090],
+  ['beszel', /henrygd\/beszel(?!-agent)/, 8090], ['mealie', /mealie/, 9000], ['vikunja', /vikunja/, 3456], ['freshrss', /freshrss/, 80],
 ];
 
 export interface Detected { type: string; container: string; stack?: string; url: string; config: Record<string, string> }

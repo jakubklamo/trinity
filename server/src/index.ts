@@ -12,6 +12,8 @@ import { pruneSessions, requireAuth } from './auth/sessions.ts';
 import authRoutes from './auth/routes.ts';
 import adminRoutes from './auth/admin.ts';
 import dockerRoutes from './docker/routes.ts';
+import terminalRoutes from './docker/terminal.ts';
+import websocket from '@fastify/websocket';
 import dashboardRoutes, { seedBoards } from './dashboard/routes.ts';
 import systemRoutes from './system/routes.ts';
 import notifyRoutes from './notify/routes.ts';
@@ -54,6 +56,7 @@ const CSP = [
 async function build(opts: { https?: { key: Buffer; cert: Buffer } } = {}) {
   const app = Fastify({ ...opts, trustProxy: config.trustProxy, logger: false, bodyLimit: 4 * 1024 * 1024 } as FastifyServerOptions);
   await app.register(cookie);
+  await app.register(websocket);
 
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'same-origin').header('x-frame-options', 'DENY');
@@ -76,6 +79,7 @@ async function build(opts: { https?: { key: Buffer; cert: Buffer } } = {}) {
   await app.register(authRoutes);
   await app.register(adminRoutes);
   await app.register(dockerRoutes);
+  await app.register(terminalRoutes);
   await app.register(dashboardRoutes);
   await app.register(systemRoutes);
   await app.register(notifyRoutes);

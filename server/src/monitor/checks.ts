@@ -5,8 +5,11 @@ import { Resolver } from 'node:dns/promises';
 import { spawn } from 'node:child_process';
 import { http } from '../http.ts';
 import { docker } from '../docker/client.ts';
+import { getHost } from '../hosts/proxy.ts';
+import { hostCpu, memory, disk } from '../system/routes.ts';
+import { config } from '../config.ts';
 
-export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'cert' | 'docker' | 'push';
+export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'cert' | 'docker' | 'server' | 'push';
 export interface MonitorRow {
   id: number; name: string; type: MonitorType; target: string; config: string; interval: number; retries: number;
   enabled: number; group_name: string | null; push_token: string | null; position: number; created_at: number;
@@ -105,6 +108,31 @@ export async function runCheck(type: MonitorType, target: string, c: Config): Pr
       if (ct.State !== 'running') return { status: 0, message: ct.Status };
       if (/unhealthy/.test(ct.Status)) return { status: 0, message: 'Unhealthy' };
       return { status: 1, message: ct.Status };
+    });
+    // a Trinity server: this one ("local") or an agent by its id; down when unreachable, warning when nearly full
+    case 'server': return timed(async () => {
+      let sys: { cpu: number; memory: { used: number; total: number } | null; disks: ({ used: number; total: number } | null)[] };
+      let dockerOk: boolean;
+      if (target === 'local') {
+        sys = { cpu: hostCpu(), memory: await memory(), disks: [await disk(config.stacksDir)] };
+        dockerOk = await docker.ping().then(() => true, () => false);
+      } else {
+        const h = getHost(Number(target));
+        if (!h) return { status: 0, message: 'This server was removed from Settings → Servers' };
+        const headers = { authorization: `Bearer ${h.token}`, 'x-trinity': '1', 'x-trinity-user': 'monitor', 'x-trinity-role': 'viewer', 'x-trinity-env': '0', 'x-trinity-elevated': '0' };
+        const get = (path: string) => http(`${h.url.replace(/\/$/, '')}${path}`, { headers, timeout, insecure: true });
+        const r = await get('/api/system');
+        if (r.status !== 200) return { status: 0, message: r.status === 401 ? 'The agent refused the token' : `HTTP ${r.status}` };
+        sys = r.json();
+        dockerOk = (await get('/api/docker/info').catch(() => null))?.status === 200;
+      }
+      const pct = (x?: { used: number; total: number } | null) => (x?.total ? Math.round((x.used / x.total) * 100) : null);
+      const mem = pct(sys.memory);
+      const dsk = pct(sys.disks.find(Boolean));
+      const text = [`CPU ${Math.round(sys.cpu)}%`, mem != null && `RAM ${mem}%`, dsk != null && `disk ${dsk}%`].filter(Boolean).join(' · ');
+      if (!dockerOk) return { status: 3, message: `Docker is not answering · ${text}` };
+      if ((dsk ?? 0) >= 90 || (mem ?? 0) >= 95) return { status: 3, message: `Nearly full · ${text}` };
+      return { status: 1, message: text };
     });
     case 'push': return { status: 0, message: 'No heartbeat received' };
   }

@@ -435,6 +435,89 @@ async function octoprint(i: Integration): Promise<Stats> {
 
 const apiKey = (help: string) => [{ key: 'apiKey', label: 'API key', type: 'password' as const, required: true, help }];
 
+async function ollama(i: Integration): Promise<Stats> {
+  const get = async <T>(p: string) => need(await http(`${base(i.url)}/api/${p}`), 'Ollama').json<T>();
+  const [tags, ps] = await Promise.all([get<{ models: { name: string; size: number }[] }>('tags'), get<{ models: { name: string; size_vram?: number }[] }>('ps').catch(() => ({ models: [] }))]);
+  const running = new Set(ps.models.map((m) => m.name));
+  return {
+    stats: [{ label: 'Models', value: String(tags.models.length) }, { label: 'Loaded', value: String(ps.models.length) }, { label: 'On disk', value: fmtBytes(tags.models.reduce((n, m) => n + m.size, 0)) }],
+    items: tags.models.slice(0, 8).map((m) => ({ title: m.name, right: fmtBytes(m.size), state: running.has(m.name) ? 'ok' as const : 'off' as const })),
+  };
+}
+
+async function grafana(i: Integration): Promise<Stats> {
+  const h = { Authorization: `Bearer ${i.config.apiKey}` };
+  const [dash, alerts] = await Promise.all([
+    http(`${base(i.url)}/api/search?type=dash-db&limit=5000`, { headers: h }).then((r) => need(r, 'Grafana').json<unknown[]>()),
+    http(`${base(i.url)}/api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false`, { headers: h }).then((r) => (r.status === 200 ? r.json<{ labels: Record<string, string>; startsAt: string }[]>() : [])),
+  ]);
+  return {
+    stats: [{ label: 'Dashboards', value: String(dash.length) }, { label: 'Firing alerts', value: String(alerts.length) }],
+    items: alerts.slice(0, 6).map((a) => ({ title: a.labels.alertname ?? 'Alert', subtitle: a.labels.instance ?? a.labels.grafana_folder, right: ago(Date.parse(a.startsAt)), state: 'error' as const })),
+  };
+}
+
+async function prometheus(i: Integration): Promise<Stats> {
+  const r = need(await http(`${base(i.url)}/api/v1/targets?state=active`, { headers: basic(i) }), 'Prometheus').json<{ data: { activeTargets: { health: string; labels: { job?: string; instance?: string }; lastError?: string }[] } }>();
+  const t = r.data.activeTargets;
+  const down = t.filter((x) => x.health !== 'up');
+  return {
+    stats: [{ label: 'Targets up', value: `${t.length - down.length}/${t.length}` }, { label: 'Down', value: String(down.length) }],
+    items: down.slice(0, 8).map((x) => ({ title: x.labels.instance ?? '?', subtitle: x.lastError || x.labels.job, state: 'error' as const })),
+  };
+}
+
+/** Beszel runs on PocketBase: sign in, then read the systems it watches. */
+async function beszel(i: Integration): Promise<Stats> {
+  const login = need(await http(`${base(i.url)}/api/collections/users/auth-with-password`, { method: 'POST', ...jsonBody({ identity: i.config.username, password: i.config.password }) }), 'Beszel').json<{ token: string }>();
+  const r = need(await http(`${base(i.url)}/api/collections/systems/records?perPage=50&sort=name`, { headers: { Authorization: login.token } }), 'Beszel')
+    .json<{ items: { name: string; status: string; info?: { cpu?: number; mp?: number; dp?: number } }[] }>();
+  const up = r.items.filter((s) => s.status === 'up').length;
+  return {
+    stats: [{ label: 'Systems up', value: `${up}/${r.items.length}` }],
+    items: r.items.map((s) => ({ title: s.name, subtitle: s.info ? `CPU ${Math.round(s.info.cpu ?? 0)}% · RAM ${Math.round(s.info.mp ?? 0)}% · disk ${Math.round(s.info.dp ?? 0)}%` : undefined, state: s.status === 'up' ? 'ok' as const : s.status === 'paused' ? 'off' as const : 'error' as const })),
+  };
+}
+
+async function mealie(i: Integration): Promise<Stats> {
+  const h = { Authorization: `Bearer ${i.config.apiKey}` };
+  // Mealie 2 counts per household, Mealie 1 per group
+  let r = await http(`${base(i.url)}/api/households/statistics`, { headers: h });
+  if (r.status === 404) r = await http(`${base(i.url)}/api/groups/statistics`, { headers: h });
+  const s = need(r, 'Mealie').json<{ totalRecipes: number; totalUsers: number; totalCategories: number; totalTags: number }>();
+  return { stats: [{ label: 'Recipes', value: s.totalRecipes.toLocaleString() }, { label: 'Categories', value: String(s.totalCategories) }, { label: 'Tags', value: String(s.totalTags) }, { label: 'Users', value: String(s.totalUsers) }] };
+}
+
+async function vikunja(i: Integration): Promise<Stats> {
+  const h = { Authorization: `Bearer ${i.config.apiKey}` };
+  const tasks = need(await http(`${base(i.url)}/api/v1/tasks/all?filter=done%3Dfalse&sort_by=due_date&per_page=50`, { headers: h }), 'Vikunja').json<{ title: string; due_date: string; priority: number }[]>() ?? [];
+  const due = (t: { due_date: string }) => (t.due_date && !t.due_date.startsWith('0001') ? Date.parse(t.due_date) : 0);
+  const late = tasks.filter((t) => due(t) && due(t) < Date.now());
+  return {
+    stats: [{ label: 'Open tasks', value: String(tasks.length) }, { label: 'Overdue', value: String(late.length) }],
+    items: tasks.filter(due).slice(0, 6).map((t) => ({ title: t.title, right: new Date(due(t)).toLocaleDateString(), state: due(t) < Date.now() ? 'error' as const : t.priority >= 3 ? 'warn' as const : 'info' as const })),
+  };
+}
+
+/** FreshRSS through its Google Reader API (Settings → Authentication → allow API access, then an API password in the profile). */
+async function freshrss(i: Integration): Promise<Stats> {
+  const api = `${base(i.url)}/api/greader.php`;
+  const login = need(await http(`${api}/accounts/ClientLogin?Email=${encodeURIComponent(i.config.username)}&Passwd=${encodeURIComponent(i.config.password)}`), 'FreshRSS').text;
+  const auth = /Auth=(.+)/.exec(login)?.[1]?.trim();
+  if (!auth) throw new Error('FreshRSS: sign-in refused (use the API password from your profile)');
+  const h = { Authorization: `GoogleLogin auth=${auth}` };
+  const [unread, subs] = await Promise.all([
+    http(`${api}/reader/api/0/unread-count?output=json`, { headers: h }).then((r) => need(r, 'FreshRSS').json<{ max: number; unreadcounts: { id: string; count: number }[] }>()),
+    http(`${api}/reader/api/0/subscription/list?output=json`, { headers: h }).then((r) => need(r, 'FreshRSS').json<{ subscriptions: { id: string; title: string }[] }>()),
+  ]);
+  const total = unread.unreadcounts.find((u) => u.id.endsWith('/state/com.google/reading-list'))?.count ?? unread.unreadcounts.filter((u) => u.id.startsWith('feed/')).reduce((n, u) => n + u.count, 0);
+  const names = new Map(subs.subscriptions.map((s) => [s.id, s.title]));
+  return {
+    stats: [{ label: 'Unread', value: total.toLocaleString() }, { label: 'Feeds', value: String(subs.subscriptions.length) }],
+    items: unread.unreadcounts.filter((u) => u.id.startsWith('feed/') && u.count).sort((a, b) => b.count - a.count).slice(0, 6).map((u) => ({ title: names.get(u.id) ?? u.id, right: String(u.count), state: 'info' as const })),
+  };
+}
+
 export const MORE: Record<string, Adapter> = {
   lidarr: { label: 'Lidarr', widget: 'arr', icon: 'di:lidarr', fields: apiKey('Settings → General → API Key'), fetch: (i) => arrV1(i, 'lidarr') },
   readarr: { label: 'Readarr', widget: 'arr', icon: 'di:readarr', fields: apiKey('Settings → General → API Key'), fetch: (i) => arrV1(i, 'readarr') },
@@ -484,6 +567,13 @@ export const MORE: Record<string, Adapter> = {
     fields: [{ key: 'tokenId', label: 'API token ID', required: true, help: 'e.g. trinity@pbs!dashboard (Configuration → Access Control → API Token, role Audit)' }, { key: 'secret', label: 'Token secret', type: 'password', required: true }],
     fetch: pbs,
   },
+  ollama: { label: 'Ollama', widget: 'stats', icon: 'di:ollama', fields: [], fetch: ollama },
+  grafana: { label: 'Grafana', widget: 'stats', icon: 'di:grafana', fields: apiKey('A service account token (Administration → Service accounts, role Viewer)'), fetch: grafana },
+  prometheus: { label: 'Prometheus', widget: 'stats', icon: 'di:prometheus', fields: [{ key: 'username', label: 'Username (if behind basic auth)' }, { key: 'password', label: 'Password', type: 'password' }], fetch: prometheus },
+  beszel: { label: 'Beszel', widget: 'stats', icon: 'di:beszel', fields: [{ key: 'username', label: 'Email', required: true }, { key: 'password', label: 'Password', type: 'password', required: true, help: 'A read-only Beszel user is enough' }], fetch: beszel },
+  mealie: { label: 'Mealie', widget: 'stats', icon: 'di:mealie', fields: apiKey('User profile → Manage API tokens'), fetch: mealie },
+  vikunja: { label: 'Vikunja', widget: 'stats', icon: 'di:vikunja', fields: apiKey('Settings → API tokens, with read access to tasks'), fetch: vikunja },
+  freshrss: { label: 'FreshRSS', widget: 'stats', icon: 'di:freshrss', fields: [{ key: 'username', label: 'Username', required: true }, { key: 'password', label: 'API password', type: 'password', required: true, help: 'Profile → API management; allow API access in Settings → Authentication' }], fetch: freshrss },
   octoprint: { label: 'OctoPrint', widget: 'stats', icon: 'di:octoprint', fields: apiKey('Settings → Application Keys (or the global API key)'), fetch: octoprint },
   custom: {
     label: 'Custom JSON API', widget: 'stats', icon: 'di:json',

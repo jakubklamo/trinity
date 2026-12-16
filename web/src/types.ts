@@ -1,6 +1,6 @@
 export type Role = 'admin' | 'operator' | 'viewer';
 export interface User {
-  id: number; username: string; role: Role; envAccess: boolean; dockerAccess: boolean; owner?: boolean; sso?: boolean; avatar: string | null; disabled: boolean; createdAt: number; lastLoginAt: number | null;
+  id: number; username: string; role: Role; envAccess: boolean; dockerAccess: boolean; shellAccess?: boolean; owner?: boolean; sso?: boolean; avatar: string | null; disabled: boolean; createdAt: number; lastLoginAt: number | null;
   mfa: { totp: boolean; passkeys: number; required: boolean }; mustChangePassword: boolean;
 }
 export interface Me { user: User; setup: { changePassword: boolean; enrollMfa: boolean }; elevated: boolean }

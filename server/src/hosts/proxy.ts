@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { db } from '../db.ts';
 import { loadSession, isElevated } from '../auth/sessions.ts';
-import { hasDocker, setupState } from '../auth/users.ts';
+import { hasDocker, hasShell, setupState } from '../auth/users.ts';
 
 export interface HostRow { id: number; name: string; url: string; token: string; created_at: number }
 export const getHost = (id: number) => db.prepare('SELECT * FROM hosts WHERE id = ?').get(id) as HostRow | undefined;
@@ -25,6 +25,7 @@ export function callerHeaders(req: FastifyRequest, h: HostRow): Record<string, s
     authorization: `Bearer ${h.token}`, 'x-trinity': '1',
     'x-trinity-user': u.username, 'x-trinity-role': u.role,
     'x-trinity-env': u.role === 'admin' || u.env_access ? '1' : '0',
+    'x-trinity-shell': hasShell(u) ? '1' : '0',
     'x-trinity-elevated': isElevated(req) ? String(req.session!.elevated_until) : '0',
   };
 }

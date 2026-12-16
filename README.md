@@ -17,11 +17,12 @@ Trinity replaces a Dockge/Portainer + Homarr/Dashy setup with a single, monochro
 - Live logs (stack or container): colour by level (ERROR / WARN / INFO / DEBUG …, any case), IP and MAC addresses highlighted, filter, timestamps, follow, download
 - Compose editor with colours, autocomplete for compose keys and values, an explanation on hover, validation (`docker compose config`), Save & deploy; new stacks in any sub-folder, or from a pasted `docker run` command
 - `.env` editor: hidden by default, opens only after re-entering your password (5 min), per-user permission, every read is audited
+- **Terminal** in a container (bash or sh): the first admin (owner) always, other operators and admins only when the owner allows it; asks for the password first and every session is audited
 - **Snapshots & rollback**: compose, `.env` and other top-level files plus a tag on every running image. Taken automatically before every update/edit/rollback; one click rolls back files *and* images.
-- **Apps** (sidebar): one-click catalog of ~50 popular self-hosted apps (media, photos, passwords, files, DNS, proxy, notifications, home automation, AI…) with a deploy form that fills ports (clash check), paths, time zone and generated secrets; save your own stacks as templates
+- **Apps** (sidebar): one-click catalog of 85+ popular self-hosted apps (media, photos, passwords, files, DNS, proxy, notifications, home automation, AI, web…) with a deploy form that fills ports (clash check), paths, time zone and generated secrets; pick the server, add environment variables, limits (capped at the server's cores and memory) and a domain, or create without starting; cards show where an app already runs; save your own stacks as templates
 - **Images, volumes, networks**: sizes and what uses them (running and stopped containers, stacks' compose files, snapshot rollbacks), pull (with Docker Hub search), create, safe removal and clean-up that never touches anything still needed; connect / disconnect containers to networks; create bridge, macvlan, ipvlan and overlay networks
 - **Security scans**: known vulnerabilities in your images with [Trivy](https://trivy.dev) (runs as a throwaway container), optionally after every update with a notification
-- **Domains** (sidebar): Nginx Proxy Manager proxy hosts and Traefik / Caddy label routes mapped to their containers, certificate expiry warnings, add a domain (with Let's Encrypt) for a container in a few clicks; local DNS records in AdGuard Home or Pi-hole (v6) are added with it, so the name resolves inside your LAN
+- **Domains** (sidebar): Nginx Proxy Manager proxy hosts and Traefik / Caddy label routes mapped to their containers, certificate expiry warnings, add a domain (with Let's Encrypt or any certificate in NPM, custom ones too) for a container in a few clicks, edit proxy hosts and switch them on or off, a list of all certificates; local DNS records (listed, editable) in AdGuard Home or Pi-hole (v6) are added with it, so the name resolves inside your LAN
 - **Log search & alerts**: search the logs of every container at once; rules that notify you when a live log line matches (plus out-of-memory kills)
 - **What's new**: release notes for available updates from the image's GitHub repository, with a warning for new major versions
 - **Limits**: memory / CPU limits per service, written into the compose file; a warning at 90% of a memory limit; tells you how to turn on kernel support when Docker cannot enforce limits
@@ -39,7 +40,8 @@ Trinity replaces a Dockge/Portainer + Homarr/Dashy setup with a single, monochro
   - media: Jellyfin, Emby, Plex, Tautulli, Overseerr, Jellyseerr, Immich, Audiobookshelf, Navidrome, Frigate
   - *arr: Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Bazarr
   - network & home: Pi-hole (v5 + v6), AdGuard Home, Home Assistant, Uptime Kuma, Proxmox VE, Glances, Scrutiny
-  - files & tools: Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea
+  - files & tools: Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea, Mealie, Vikunja, FreshRSS
+  - monitoring & AI: Grafana, Prometheus, Beszel, Netdata, Healthchecks, Ollama
   - **Custom JSON API** for anything else: pick values by path (`Temperature = data.sensors.0.value`)
   - actions from the widget: pause / resume downloads, pause DNS blocking for 5 minutes, RSS sync / search missing in *arr, test Prowlarr indexers, toggle Home Assistant entities
 - Icons from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons), cached on the server; optional monochrome mode
@@ -47,7 +49,7 @@ Trinity replaces a Dockge/Portainer + Homarr/Dashy setup with a single, monochro
   `trinity.name`, `trinity.url`, `trinity.icon` (e.g. `di:jellyfin`), `trinity.group`, `trinity.description`, `trinity.enable=false`
 
 **Monitor** (the third pillar)
-- Uptime checks: HTTP(S) with status codes and keywords, TCP port, ping, DNS records, TLS certificate expiry, Docker container (running + healthy), push / heartbeat URL for cron jobs and scripts
+- Uptime checks: HTTP(S) with status codes and keywords, TCP port, ping, DNS records, TLS certificate expiry, Docker container (running + healthy), Trinity server (up, Docker answering, disk and memory; one click from Docker → Servers), push / heartbeat URL for cron jobs and scripts
 - Retries before “down”, history, response time charts, 24 h / 7 d / 30 d / 90 d uptime, 90-day bars, state changes
 - Alerts through every notification channel (down, back up, certificate expiring)
 - Public **status pages** (`/status/<name>`, no login) with the monitors you pick

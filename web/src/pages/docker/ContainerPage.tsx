@@ -1,6 +1,6 @@
-import { Fragment } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Link, useParams } from 'react-router';
-import { Play, Square, RotateCw, Pause, ScrollText, Info, Gauge, Layers } from 'lucide-react';
+import { Play, Square, RotateCw, Pause, ScrollText, Info, Gauge, Layers, SquareTerminal } from 'lucide-react';
 import { api, revalidate } from '../../api.ts';
 import { useApi, useLive } from '../../hooks.ts';
 import { useAuth } from '../../auth.tsx';
@@ -9,6 +9,7 @@ import { AsyncButton, Dot, Skeleton, containerState, BackButton } from '../../ui
 import Logs from '../../ui/Logs.tsx';
 import { ContainerHistory } from '../monitor/Metrics.tsx';
 import LimitsCard from './LimitsCard.tsx';
+const Terminal = lazy(() => import('../../ui/Terminal.tsx'));
 import { bytes, dateTime } from '../../format.ts';
 
 interface Detail {
@@ -27,7 +28,8 @@ export default function ContainerPage() {
   const path = `/api/containers/${id}`;
   const { data: c, reload, error } = useApi<Detail>(path);
   useLive(() => reload(), (e) => e.type === 'container' && !!e.id && id.startsWith(e.id.slice(0, 12)));
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const shell = can('operator') && !!me?.user.shellAccess;
   const toast = useToast();
   const project = c?.labels['com.docker.compose.project'];
   const act = async (a: string) => {
@@ -58,10 +60,12 @@ export default function ContainerPage() {
         <NavLink to={`/docker/containers/${id}`} end className={tab === 'logs' ? 'active' : ''}><ScrollText />Logs</NavLink>
         <NavLink to={`/docker/containers/${id}/info`} className={tab === 'info' ? 'active' : ''}><Info />Details</NavLink>
         <NavLink to={`/docker/containers/${id}/stats`} className={tab === 'stats' ? 'active' : ''}><Gauge />Usage</NavLink>
+        {shell && <NavLink to={`/docker/containers/${id}/terminal`} className={tab === 'terminal' ? 'active' : ''}><SquareTerminal />Terminal</NavLink>}
       </div>
       <div key={tab} className="fade-in">
         {tab === 'logs' && <Logs src={`${path}/logs`} name={c?.name ?? id} />}
         {tab === 'info' && (c ? <InfoTab c={c} /> : <div className="card card-body"><Skeleton lines={8} /></div>)}
+        {tab === 'terminal' && shell && <Suspense fallback={<div className="sk block" />}><Terminal id={id} /></Suspense>}
         {tab === 'stats' && <><StatsTab id={id} /><LimitsCard id={id} />{c && <ContainerHistory name={c.name} />}</>}
       </div>
     </div>
@@ -105,13 +109,19 @@ function InfoTab({ c }: { c: Detail }) {
 
 function StatsTab({ id }: { id: string }) {
   const { data } = useApi<{ cpu: number; memory: { used: number; limit: number }; network: { rx: number; tx: number } }>(`/api/containers/${id}/stats`, { interval: 3000 });
+  // restarts the bar on every update, so it shows when the next one comes
+  const [n, setN] = useState(0);
+  useEffect(() => setN((x) => x + 1), [data]);
   if (!data) return <div className="grid cols-3">{[0, 1, 2].map((i) => <div key={i} className="sk block" />)}</div>;
   const memPct = data.memory.limit ? (data.memory.used / data.memory.limit) * 100 : 0;
   return (
+    <>
+    <div className="row dim" style={{ gap: 8, fontSize: 11.5, margin: '0 0 10px 2px' }}><span className="tick"><i key={n} style={{ animationDuration: '3s' }} /></span>Live, refreshes every 3 s</div>
     <div className="grid cols-3 stagger">
       <div className="card card-body"><div className="label">CPU</div><div className="stat" style={{ marginTop: 10 }}><b>{data.cpu.toFixed(1)}%</b></div><div className="meter" style={{ gridTemplateColumns: '1fr', marginTop: 12 }}><div className="bar"><i style={{ width: `${Math.min(100, data.cpu)}%` }} /></div></div></div>
       <div className="card card-body"><div className="label">Memory</div><div className="stat" style={{ marginTop: 10 }}><b>{bytes(data.memory.used)}</b><span>of {bytes(data.memory.limit)}</span></div><div className="meter" style={{ gridTemplateColumns: '1fr', marginTop: 12 }}><div className="bar"><i style={{ width: `${memPct}%` }} /></div></div></div>
       <div className="card card-body"><div className="label">Network</div><div className="stat" style={{ marginTop: 10 }}><b>↓ {bytes(data.network.rx)}</b><span>↑ {bytes(data.network.tx)} total</span></div></div>
     </div>
+    </>
   );
 }

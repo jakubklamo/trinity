@@ -55,7 +55,7 @@ function loadAgentCaller(req: FastifyRequest) {
   const now = Date.now();
   req.user = {
     id: 0, username: `${String(h['x-trinity-user'] ?? 'remote').slice(0, 40)} (remote)`, password_hash: '', role, env_access: h['x-trinity-env'] === '1' ? 1 : 0,
-    must_change_password: 0, totp_secret: null, totp_pending: null, disabled: 0, created_at: 0, last_login_at: null, avatar_at: null, prefs: '{}', docker_access: 1, oidc_sub: null,
+    must_change_password: 0, totp_secret: null, totp_pending: null, disabled: 0, created_at: 0, last_login_at: null, avatar_at: null, prefs: '{}', docker_access: 1, oidc_sub: null, shell_access: h['x-trinity-shell'] === '1' ? 1 : 0,
   };
   req.session = { id: 'agent', user_id: 0, mfa_ok: 1, elevated_until: Number(h['x-trinity-elevated']) || 0, created_at: now, last_seen_at: now, expires_at: now + 60_000, ip: req.ip, user_agent: 'trinity-main' };
 }

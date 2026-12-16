@@ -5,7 +5,7 @@ import { useApi } from '../../hooks.ts';
 import { Modal, useToast } from '../../ui/Feedback.tsx';
 import { AsyncButton, Switch } from '../../ui/Bits.tsx';
 
-export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'cert' | 'docker' | 'push';
+export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'cert' | 'docker' | 'server' | 'push';
 export interface Monitor {
   id: number; name: string; type: MonitorType; target: string; config: Record<string, unknown>; interval: number; retries: number;
   enabled: boolean; group: string | null; pushToken: string | null; status: number | null; lastCheck: number | null; ping: number | null;
@@ -19,6 +19,7 @@ export const TYPES: { id: MonitorType; label: string; hint: string }[] = [
   { id: 'dns', label: 'DNS', hint: 'Record resolves (to a value)' },
   { id: 'cert', label: 'Certificate', hint: 'TLS expiry' },
   { id: 'docker', label: 'Container', hint: 'Running and healthy' },
+  { id: 'server', label: 'Server', hint: 'A Trinity server: up, Docker, disk' },
   { id: 'push', label: 'Push / heartbeat', hint: 'A script calls a URL' },
 ];
 
@@ -28,7 +29,7 @@ export const statusText = (s: number | null) => (s === 1 ? 'Up' : s === 0 ? 'Dow
 export const pctText = (v: number | null | undefined) => (v == null ? '-' : `${(v * 100).toFixed(v >= 0.9995 ? 0 : 2)}%`);
 
 const PLACEHOLDER: Record<MonitorType, string> = {
-  http: 'https://jellyfin.home', tcp: '192.168.1.10:22', ping: '192.168.1.1', dns: 'example.com', cert: 'example.com:443', docker: 'container name', push: '',
+  http: 'https://jellyfin.home', tcp: '192.168.1.10:22', ping: '192.168.1.1', dns: 'example.com', cert: 'example.com:443', docker: 'container name', server: 'local', push: '',
 };
 
 export function MonitorEditor({ monitor, onClose, onSaved }: { monitor?: Partial<Monitor>; onClose: () => void; onSaved: (m: Monitor) => void }) {
@@ -36,6 +37,7 @@ export function MonitorEditor({ monitor, onClose, onSaved }: { monitor?: Partial
   const [m, setM] = useState<Partial<Monitor>>(() => ({ type: 'http', interval: 60, retries: 1, enabled: true, config: {}, ...monitor }));
   const [test, setTest] = useState<{ status: number; ping?: number; message?: string } | null>(null);
   const { data: all } = useApi<Monitor[]>('/api/monitors');
+  const { data: hosts } = useApi<{ hosts: { id: number; name: string }[] }>(m.type === 'server' ? '/api/hosts' : null);
   const groups = [...new Set((all ?? []).map((x) => x.group).filter(Boolean))] as string[];
   const cfg = (m.config ?? {}) as Record<string, string | number | boolean | undefined>;
   const set = (p: Partial<Monitor>) => { setM((x) => ({ ...x, ...p })); setTest(null); };
@@ -59,7 +61,12 @@ export function MonitorEditor({ monitor, onClose, onSaved }: { monitor?: Partial
       </div>
       <div className="grid cols-2">
         <label className="field"><span>Name</span><input className="input" placeholder="e.g. Jellyfin" value={m.name ?? ''} onChange={(e) => set({ name: e.target.value })} /></label>
-        {m.type !== 'push' && <label className="field"><span>{m.type === 'docker' ? 'Container' : m.type === 'http' ? 'URL' : 'Host'}</span><input className="input mono" placeholder={PLACEHOLDER[m.type!]} value={m.target ?? ''} onChange={(e) => set({ target: e.target.value })} /></label>}
+        {m.type === 'server' && <label className="field"><span>Server</span>
+          <select className="input" value={m.target ?? ''} onChange={(e) => set({ target: e.target.value })}>
+            <option value="">Choose…</option><option value="local">This server</option>
+            {hosts?.hosts.map((h) => <option key={h.id} value={String(h.id)}>{h.name}</option>)}
+          </select></label>}
+        {m.type !== 'push' && m.type !== 'server' && <label className="field"><span>{m.type === 'docker' ? 'Container' : m.type === 'http' ? 'URL' : 'Host'}</span><input className="input mono" placeholder={PLACEHOLDER[m.type!]} value={m.target ?? ''} onChange={(e) => set({ target: e.target.value })} /></label>}
       </div>
       {m.type === 'http' && (
         <div className="grid cols-2">

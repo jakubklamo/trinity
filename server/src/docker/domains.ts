@@ -16,11 +16,12 @@ import { addEverywhere, recordSchema } from './dns.ts';
 interface NpmConf { url: string; email: string; password: string; totpSecret?: string }
 interface NpmHost {
   id: number; domain_names: string[]; forward_scheme: string; forward_host: string; forward_port: number; certificate_id: number;
-  ssl_forced: boolean | number; enabled: boolean | number; certificate?: { id: number; nice_name: string; provider: string; expires_on: string } | null;
+  ssl_forced: boolean | number; enabled: boolean | number; allow_websocket_upgrade?: boolean | number; certificate?: { id: number; nice_name: string; provider: string; expires_on: string } | null;
 }
 interface NpmCert { id: number; nice_name: string; domain_names: string[]; provider: string; expires_on: string }
 export interface Domain {
   key: string; domains: string[]; source: 'npm' | 'traefik' | 'caddy'; npmId?: number; enabled: boolean;
+  npm?: { scheme: string; host: string; port: number; certificateId: number; websockets: boolean };
   target: string; container?: { id: string; name: string; stack?: string; state: string };
   ssl: { on: boolean; forced?: boolean; issuer?: string; expires?: number; error?: string };
 }
@@ -77,7 +78,7 @@ async function npm<T>(path: string, o: { method?: string; body?: unknown } = {},
   const base = conf!.url.replace(/\/$/, '');
   const tok = await token(conf!);
   const r = await http(`${base}/api${path}`, {
-    method: o.method ?? 'GET', timeout: o.method === 'POST' ? 120_000 : 10_000,
+    method: o.method ?? 'GET', timeout: o.method === 'POST' || o.method === 'PUT' ? 120_000 : 10_000,
     headers: { authorization: `Bearer ${tok}`, ...(o.body ? { 'content-type': 'application/json' } : {}) },
     body: o.body ? JSON.stringify(o.body) : undefined,
   });
@@ -134,6 +135,7 @@ async function list(): Promise<{ domains: Domain[]; npm: { connected: boolean; e
         const ct = matchTarget(cts, h.forward_host, h.forward_port);
         out.push({
           key: `npm-${h.id}`, domains: h.domain_names, source: 'npm', npmId: h.id, enabled: !!h.enabled,
+          npm: { scheme: h.forward_scheme, host: h.forward_host, port: h.forward_port, certificateId: h.certificate_id, websockets: !!h.allow_websocket_upgrade },
           target: `${h.forward_scheme}://${h.forward_host}:${h.forward_port}`, container: ct ? short(ct) : undefined,
           ssl: h.certificate ? { on: true, forced: !!h.ssl_forced, issuer: h.certificate.provider === 'letsencrypt' ? "Let's Encrypt" : h.certificate.nice_name, expires: npmDate(h.certificate.expires_on) } : { on: false },
         });
@@ -203,7 +205,7 @@ export default async function domainRoutes(app: FastifyInstance) {
 
   app.get('/api/domains', viewer, async () => list());
   app.get('/api/domains/targets', operator, async () => targets());
-  app.get('/api/domains/certificates', operator, async () => (await npm<NpmCert[]>('/nginx/certificates')).map((c) => ({ id: c.id, name: c.nice_name, domains: c.domain_names, expires: npmDate(c.expires_on) })));
+  app.get('/api/domains/certificates', operator, async () => (await npm<NpmCert[]>('/nginx/certificates')).map((c) => ({ id: c.id, name: c.nice_name, domains: c.domain_names, provider: c.provider, expires: npmDate(c.expires_on) })));
 
   app.get('/api/domains/npm', admin, async () => { const c = getConf(); return c ? { url: c.url, email: c.email, hasTotpSecret: !!c.totpSecret } : null; });
   const conf = z.object({
@@ -224,28 +226,49 @@ export default async function domainRoutes(app: FastifyInstance) {
   });
   app.delete('/api/domains/npm', admin, async (req) => { settings.set('npm', null); settings.set('npm_token', null); audit({ ...who(req), action: 'domains.npm.disconnect' }); return { ok: true }; });
 
-  app.post('/api/domains', operator, async (req) => {
-    const b = parse(z.object({
-      domains: z.array(z.string().regex(/^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/i, 'Not a domain name')).min(1).max(10),
-      scheme: z.enum(['http', 'https']).default('http'), host: z.string().min(1).max(200), port: z.number().int().min(1).max(65535),
-      certificate: z.union([z.literal('new'), z.literal('none'), z.number()]), email: z.string().email().optional(),
-      force: z.boolean().default(true), websockets: z.boolean().default(true),
-      localDns: recordSchema.shape.answer.optional(),
-    }), req.body);
+  const hostBody = z.object({
+    domains: z.array(z.string().regex(/^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/i, 'Not a domain name')).min(1).max(10),
+    scheme: z.enum(['http', 'https']).default('http'), host: z.string().min(1).max(200), port: z.number().int().min(1).max(65535),
+    certificate: z.union([z.literal('new'), z.literal('none'), z.number()]), email: z.string().email().optional(),
+    force: z.boolean().default(true), websockets: z.boolean().default(true),
+    localDns: recordSchema.shape.answer.optional(),
+  });
+  /** The proxy-host fields NPM takes, for adding and for editing. */
+  const npmFields = (b: z.infer<typeof hostBody>) => {
     if (b.certificate === 'new' && !b.email) fail(400, "Let's Encrypt needs an email address");
     const ssl = b.certificate !== 'none';
-    const r = await npm<{ id: number }>('/nginx/proxy-hosts', { method: 'POST', body: {
+    return {
       domain_names: b.domains.map((d) => d.toLowerCase()), forward_scheme: b.scheme, forward_host: b.host, forward_port: b.port,
-      access_list_id: 0, certificate_id: b.certificate === 'none' ? 0 : b.certificate, ssl_forced: ssl && b.force, http2_support: ssl,
-      hsts_enabled: false, hsts_subdomains: false, block_exploits: true, caching_enabled: false, allow_websocket_upgrade: b.websockets,
-      advanced_config: '', locations: [],
+      certificate_id: b.certificate === 'none' ? 0 : b.certificate, ssl_forced: ssl && b.force, http2_support: ssl, allow_websocket_upgrade: b.websockets,
       meta: b.certificate === 'new' ? { letsencrypt_agree: true, letsencrypt_email: b.email, dns_challenge: false } : {},
+    };
+  };
+  app.post('/api/domains', operator, async (req) => {
+    const b = parse(hostBody, req.body);
+    const r = await npm<{ id: number }>('/nginx/proxy-hosts', { method: 'POST', body: {
+      ...npmFields(b), access_list_id: 0, hsts_enabled: false, hsts_subdomains: false, block_exploits: true, caching_enabled: false, advanced_config: '', locations: [],
     } });
     audit({ ...who(req), action: 'domains.add', target: b.domains.join(', '), detail: { host: b.host, port: b.port, localDns: b.localDns } });
     // the proxy host exists now; a DNS problem is reported, not thrown
     const dns = b.localDns ? await addEverywhere(b.domains.map((d) => ({ domain: d.toLowerCase(), answer: b.localDns! }))) : [];
     if (b.localDns) settings.set('dns_default_answer', b.localDns);
     return { id: r.id, dns };
+  });
+
+  // editing keeps what Trinity does not show (access lists, advanced config, locations) as it is in NPM
+  app.put('/api/domains/npm/:id', admin, async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    const b = parse(hostBody, req.body);
+    await npm(`/nginx/proxy-hosts/${id}`, { method: 'PUT', body: npmFields(b) });
+    audit({ ...who(req), action: 'domains.edit', target: b.domains.join(', '), detail: { host: b.host, port: b.port, certificate: b.certificate } });
+    return { ok: true };
+  });
+  app.post('/api/domains/npm/:id/enabled', admin, async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    const { enabled } = parse(z.object({ enabled: z.boolean() }), req.body);
+    await npm(`/nginx/proxy-hosts/${id}/${enabled ? 'enable' : 'disable'}`, { method: 'POST' });
+    audit({ ...who(req), action: enabled ? 'domains.enable' : 'domains.disable', target: String(id) });
+    return { ok: true };
   });
 
   app.delete('/api/domains/npm/:id', admin, async (req) => {

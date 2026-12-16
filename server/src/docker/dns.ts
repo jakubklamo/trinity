@@ -159,6 +159,19 @@ export default async function dnsRoutes(app: FastifyInstance) {
     audit({ ...who(req), action: 'dns.record.remove', target: `${r.domain} → ${r.answer}` });
     return out;
   });
+  /** Changes a record where it exists: removed, then added with the new name or answer. */
+  app.post('/api/dns/records/update', admin, async (req) => {
+    const b = parse(z.object({ from: recordSchema, to: recordSchema }), req.body);
+    const out: { server: string; ok: boolean; error?: string }[] = [];
+    for (const s of servers()) {
+      try {
+        if (!(await listRecords(s)).some((x) => x.domain === b.from.domain && x.answer === b.from.answer)) continue;
+        await removeRecord(s, b.from); await addRecord(s, b.to); out.push({ server: s.name, ok: true });
+      } catch (e) { out.push({ server: s.name, ok: false, error: (e as Error).message }); }
+    }
+    audit({ ...who(req), action: 'dns.record.edit', target: `${b.from.domain} → ${b.from.answer}`, detail: b.to });
+    return out;
+  });
   app.get('/api/dns/default-answer', operator, async () => {
     // last used, else the host part of the NPM address (usually this machine's LAN IP)
     const last = settings.get<string | null>('dns_default_answer', null);

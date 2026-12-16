@@ -8,7 +8,7 @@ import { requireAuth } from '../auth/sessions.ts';
 import { getHost, callerHeaders, type HostRow } from './proxy.ts';
 import type { FastifyRequest } from 'fastify';
 
-interface Ct { name: string; state: string; status: string; health?: string }
+interface Ct { name: string; state: string; status: string; health?: string; image?: string }
 interface StacksResp { stacks: { name: string; status: string; updates: number; containers: Ct[] }[]; standalone: Ct[]; docker: string | null }
 interface SystemResp { cpu: number; cores: number; memory: { used: number; total: number }; disks: { path: string; used: number; total: number }[]; uptime: number; hostname: string }
 interface InfoResp { version: string; containers: { total: number; running: number } }
@@ -29,7 +29,7 @@ function summarize(sys: SystemResp, st: StacksResp, info: InfoResp | null) {
     updates: st.stacks.reduce((n, s) => n + s.updates, 0),
     problems,
     // what runs where, for the all-servers page
-    list: st.stacks.map((s) => ({ name: s.name, status: s.status, updates: s.updates, running: s.containers.filter((c) => c.state === 'running').length, total: s.containers.length })),
+    list: st.stacks.map((s) => ({ name: s.name, status: s.status, updates: s.updates, running: s.containers.filter((c) => c.state === 'running').length, total: s.containers.length, images: [...new Set(s.containers.map((c) => c.image).filter(Boolean))] })),
     standalone: st.standalone.map((c) => ({ name: c.name, state: c.state })),
   };
 }

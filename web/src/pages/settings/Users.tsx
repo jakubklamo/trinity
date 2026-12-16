@@ -37,7 +37,7 @@ export default function Users() {
         {!users ? <div className="card-body"><Skeleton lines={3} /></div> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="table">
-              <thead><tr><th>User</th><th>Role</th><th title="Access to Docker management. Off = dashboard only.">Docker</th><th>.env</th><th className="hide-sm">2FA</th><th className="hide-sm">Last sign-in</th><th /></tr></thead>
+              <thead><tr><th>User</th><th>Role</th><th title="Access to Docker management. Off = dashboard only.">Docker</th><th>.env</th><th title="A shell inside containers. Only the owner gives it; it always asks for the password first.">Shell</th><th className="hide-sm">2FA</th><th className="hide-sm">Last sign-in</th><th /></tr></thead>
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id} style={u.disabled ? { opacity: .45 } : undefined}>
@@ -49,6 +49,8 @@ export default function Users() {
                     </td>
                     <td><Switch on={u.dockerAccess} disabled={u.role === 'admin'} onChange={(v) => patch(u, { dockerAccess: v })} /></td>
                     <td><Switch on={u.envAccess} disabled={u.role === 'admin' || !u.dockerAccess} onChange={(v) => patch(u, { envAccess: v })} /></td>
+                    <td><Switch on={!!u.shellAccess} disabled={!me!.user.owner || u.owner || u.role === 'viewer' || !u.dockerAccess} onChange={(v) => patch(u, { shellAccess: v })}
+                      title={u.owner ? 'The owner always has a shell' : !me!.user.owner ? 'Only the owner gives shell access' : u.role === 'viewer' ? 'Operators and admins only' : undefined} /></td>
                     <td className="dim hide-sm">{u.mfa.totp || u.mfa.passkeys ? [u.mfa.totp && 'app', u.mfa.passkeys && `${u.mfa.passkeys} passkey${u.mfa.passkeys > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'none'}</td>
                     <td className="dim hide-sm">{ago(u.lastLoginAt)}</td>
                     <td className="actions">

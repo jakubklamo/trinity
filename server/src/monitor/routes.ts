@@ -35,7 +35,7 @@ function summary(m: MonitorRow) {
 
 const body = z.object({
   name: z.string().min(1).max(80),
-  type: z.enum(['http', 'tcp', 'ping', 'dns', 'cert', 'docker', 'push']),
+  type: z.enum(['http', 'tcp', 'ping', 'dns', 'cert', 'docker', 'server', 'push']),
   target: z.string().max(500).default(''),
   config: z.object({}).passthrough().default({}),
   interval: z.number().int().min(20).max(86_400).default(60),

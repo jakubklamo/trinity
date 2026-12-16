@@ -1,10 +1,10 @@
 import { useId } from 'react';
 
 /** The Trinity cube mark, inline so it never flashes. */
-export function Mark({ size = 32, glow = true, className }: { size?: number; glow?: boolean; className?: string }) {
+export function Mark({ size = 32, glow = true, live = false, className }: { size?: number; glow?: boolean; live?: boolean; className?: string }) {
   const id = useId().replace(/:/g, '');
   return (
-    <svg viewBox="250 250 524 524" width={size} height={size} className={className} aria-hidden="true">
+    <svg viewBox="250 250 524 524" width={size} height={size} className={[className, live && 'mark-live'].filter(Boolean).join(' ') || undefined} aria-hidden="true">
       {glow && (
         <defs>
           <clipPath id={`r${id}`} clipRule="evenodd"><path fillRule="evenodd" d="M512 258 732 385V639L512 766 292 639V385ZM512 365 639 438.5V585.5L512 659 385 585.5V438.5Z" /></clipPath>
@@ -12,7 +12,7 @@ export function Mark({ size = 32, glow = true, className }: { size?: number; glo
         </defs>
       )}
       {glow && (
-        <g clipPath={`url(#r${id})`} filter={`url(#b${id})`} fill="none" style={{ stroke: 'var(--logo-glow)' }} strokeLinejoin="round">
+        <g className="mark-glow" clipPath={`url(#r${id})`} filter={`url(#b${id})`} fill="none" style={{ stroke: 'var(--logo-glow)' }} strokeLinejoin="round">
           <path strokeOpacity=".55" strokeWidth="34" d="M512 258 732 385V639L512 766 292 639V385Z" />
           <path strokeOpacity=".3" strokeWidth="40" d="M292 385 512 512 732 385M512 512V766" />
         </g>
@@ -25,6 +25,8 @@ export function Mark({ size = 32, glow = true, className }: { size?: number; glo
         <path d="M512 258 732 385V639L512 766 292 639V385Z" />
         <path d="M292 385 512 512 732 385M512 512V766" />
       </g>
+      {/* now and then a light runs around the inner edge, so the mark is not static */}
+      {live && <path className="mark-trace" pathLength={1} fill="none" strokeWidth={size < 40 ? 16 : 8} strokeLinecap="round" strokeLinejoin="round" d="M512 365 639 438.5V585.5L512 659 385 585.5V438.5Z" />}
     </svg>
   );
 }

@@ -20,6 +20,7 @@ export interface UserRow {
   avatar_at: number | null;
   prefs: string;
   docker_access: number;
+  shell_access?: number;
   oidc_sub: string | null;
 }
 
@@ -28,9 +29,11 @@ export const getUserByName = (name: string) => db.prepare('SELECT * FROM users W
 export const passkeyCount = (userId: number) => (db.prepare('SELECT COUNT(*) n FROM passkeys WHERE user_id = ?').get(userId) as { n: number }).n;
 
 /** Admins always; others unless an admin limited them to the dashboard. */
-/** The first admin (created on first start): the only one allowed to run commands inside containers. */
+/** The first admin (created on first start): always has a shell in containers and decides who else gets one. */
 export const isOwner = (u: { id: number; role: string }) => u.role === 'admin' && u.id === (db.prepare("SELECT MIN(id) id FROM users WHERE role = 'admin'").get() as { id: number | null }).id;
 export const hasDocker = (u: UserRow) => u.role === 'admin' || !!u.docker_access;
+/** A shell inside containers: the owner, and operators or admins the owner allowed. */
+export const hasShell = (u: UserRow) => hasDocker(u) && (u.role === 'admin' || u.role === 'operator') && (!!u.shell_access || (u.id > 0 && isOwner(u)));
 
 export const hasMfa = (u: UserRow) => !!u.totp_secret || passkeyCount(u.id) > 0;
 export const mfaRequired = (u: UserRow) => u.role === 'admin' || settings.get('require_mfa_all', false);
@@ -46,6 +49,7 @@ export function publicUser(u: UserRow) {
     role: u.role,
     envAccess: u.role === 'admin' || !!u.env_access,
     dockerAccess: hasDocker(u),
+    shellAccess: hasShell(u),
     owner: isOwner(u),
     sso: !!u.oidc_sub,
     avatar: u.avatar_at ? `/api/users/${u.id}/avatar?v=${u.avatar_at}` : null,

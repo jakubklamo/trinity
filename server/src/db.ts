@@ -226,6 +226,7 @@ const migrations: string[] = [
    );`,
   `ALTER TABLE users ADD COLUMN oidc_sub TEXT;
    CREATE UNIQUE INDEX users_oidc_sub ON users(oidc_sub) WHERE oidc_sub IS NOT NULL;`,
+  `ALTER TABLE users ADD COLUMN shell_access INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 db.exec('CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)');

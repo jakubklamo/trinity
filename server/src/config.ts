@@ -4,7 +4,7 @@ const env = process.env;
 const int = (v: string | undefined, d: number) => (v && /^\d+$/.test(v) ? Number(v) : d);
 
 export const config = {
-  version: '1.0.2',
+  version: '1.1.0',
   dataDir: resolve(env.TRINITY_DATA_DIR ?? './data'),
   stacksDir: resolve(env.TRINITY_STACKS_DIR ?? '/opt/stacks'),
   httpPort: int(env.TRINITY_HTTP_PORT, 6482),

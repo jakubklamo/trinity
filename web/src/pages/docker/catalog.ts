@@ -634,6 +634,107 @@ export const CATALOG: Template[] = [
   "note": "Sign in with a Synapse admin account; the panel needs /_matrix and /_synapse/admin of your homeserver."
  },
  {
+  "id": "ollama",
+  "name": "Ollama",
+  "category": "AI",
+  "icon": "ollama",
+  "description": "Run large language models on your own hardware.",
+  "compose": "services:\n  ollama:\n    image: ollama/ollama:latest\n    container_name: ollama\n    restart: unless-stopped\n    ports:\n      - \"${OLLAMA_PORT:-11434}:11434\"\n    volumes:\n      - ./ollama:/root/.ollama\n",
+  "note": "CPU only as it is. For an NVIDIA GPU, open it in the editor and add a GPU reservation. Open WebUI connects with OLLAMA_BASE_URL=http://<this server>:11434."
+ },
+ {
+  "id": "wordpress",
+  "name": "WordPress",
+  "category": "Web",
+  "icon": "wordpress",
+  "description": "Websites and blogs, with a MariaDB database.",
+  "compose": "services:\n  wordpress:\n    image: wordpress:latest\n    container_name: wordpress\n    restart: unless-stopped\n    ports:\n      - \"${WORDPRESS_PORT:-8080}:80\"\n    environment:\n      WORDPRESS_DB_HOST: wordpress-db\n      WORDPRESS_DB_USER: wordpress\n      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}\n      WORDPRESS_DB_NAME: wordpress\n    volumes:\n      - ./html:/var/www/html\n    depends_on:\n      - wordpress-db\n  wordpress-db:\n    image: mariadb:11\n    container_name: wordpress-db\n    restart: unless-stopped\n    environment:\n      MARIADB_DATABASE: wordpress\n      MARIADB_USER: wordpress\n      MARIADB_PASSWORD: ${DB_PASSWORD}\n      MARIADB_RANDOM_ROOT_PASSWORD: \"1\"\n    volumes:\n      - ./db:/var/lib/mysql\n"
+ },
+ {
+  "id": "umami",
+  "name": "Umami",
+  "category": "Web",
+  "icon": "umami",
+  "description": "Simple, private website analytics.",
+  "compose": "services:\n  umami:\n    image: ghcr.io/umami-software/umami:postgresql-latest\n    container_name: umami\n    restart: unless-stopped\n    ports:\n      - \"${UMAMI_PORT:-3000}:3000\"\n    environment:\n      DATABASE_URL: postgresql://umami:${DB_PASSWORD}@umami-db:5432/umami\n      APP_SECRET: ${APP_SECRET}\n    depends_on:\n      umami-db:\n        condition: service_healthy\n  umami-db:\n    image: postgres:16-alpine\n    container_name: umami-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: umami\n      POSTGRES_USER: umami\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U umami -d umami\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Sign in as admin / umami and change the password right away."
+ },
+ {
+  "id": "jackett",
+  "name": "Jackett",
+  "category": "Media",
+  "icon": "jackett",
+  "description": "Indexer proxy for torrent trackers, used by the *arr apps.",
+  "compose": "services:\n  jackett:\n    image: lscr.io/linuxserver/jackett:latest\n    container_name: jackett\n    restart: unless-stopped\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    ports:\n      - \"${JACKETT_PORT:-9117}:9117\"\n    volumes:\n      - ./config:/config\n      - ${DOWNLOADS_DIR:-/srv/downloads}:/downloads\n"
+ },
+ {
+  "id": "flaresolverr",
+  "name": "FlareSolverr",
+  "category": "Media",
+  "icon": "flaresolverr",
+  "description": "Gets past Cloudflare checks for Prowlarr and Jackett.",
+  "compose": "services:\n  flaresolverr:\n    image: ghcr.io/flaresolverr/flaresolverr:latest\n    container_name: flaresolverr\n    restart: unless-stopped\n    environment:\n      LOG_LEVEL: info\n      TZ: ${TZ:-Etc/UTC}\n    ports:\n      - \"${FLARESOLVERR_PORT:-8191}:8191\"\n",
+  "note": "In Prowlarr: Settings → Indexers → add FlareSolverr with http://<this server>:8191 and a tag."
+ },
+ {
+  "id": "jdownloader",
+  "name": "JDownloader 2",
+  "category": "Media",
+  "icon": "jdownloader",
+  "description": "Download manager with a web interface.",
+  "compose": "services:\n  jdownloader:\n    image: jlesage/jdownloader-2:latest\n    container_name: jdownloader\n    restart: unless-stopped\n    environment:\n      USER_ID: ${PUID:-1000}\n      GROUP_ID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    ports:\n      - \"${JDOWNLOADER_PORT:-5800}:5800\"\n    volumes:\n      - ./config:/config\n      - ${DOWNLOADS_DIR:-/srv/downloads}:/output\n"
+ },
+ {
+  "id": "pinchflat",
+  "name": "Pinchflat",
+  "category": "Media",
+  "icon": "pinchflat",
+  "description": "Downloads YouTube channels and playlists for your media server.",
+  "compose": "services:\n  pinchflat:\n    image: ghcr.io/kieraneglin/pinchflat:latest\n    container_name: pinchflat\n    restart: unless-stopped\n    environment:\n      TZ: ${TZ:-Etc/UTC}\n    ports:\n      - \"${PINCHFLAT_PORT:-8945}:8945\"\n    volumes:\n      - ./config:/config\n      - ${DOWNLOADS_DIR:-/srv/media/youtube}:/downloads\n"
+ },
+ {
+  "id": "privatebin",
+  "name": "PrivateBin",
+  "category": "Tools",
+  "icon": "privatebin",
+  "description": "Encrypted pastebin: the server never sees what you paste.",
+  "compose": "services:\n  privatebin:\n    image: privatebin/nginx-fpm-alpine:latest\n    container_name: privatebin\n    restart: unless-stopped\n    read_only: true\n    ports:\n      - \"${PRIVATEBIN_PORT:-8080}:8080\"\n    volumes:\n      - privatebin-data:/srv/data\n\nvolumes:\n  privatebin-data:\n"
+ },
+ {
+  "id": "pairdrop",
+  "name": "PairDrop",
+  "category": "Files",
+  "icon": "pairdrop",
+  "description": "Send files between your devices in the browser, like AirDrop.",
+  "compose": "services:\n  pairdrop:\n    image: lscr.io/linuxserver/pairdrop:latest\n    container_name: pairdrop\n    restart: unless-stopped\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    ports:\n      - \"${PAIRDROP_PORT:-3000}:3000\"\n",
+  "note": "Browsers allow it only over HTTPS (or localhost): put it behind a domain."
+ },
+ {
+  "id": "readeck",
+  "name": "Readeck",
+  "category": "Docs",
+  "icon": "readeck",
+  "description": "Save web pages to read later, with highlights and e-book export.",
+  "compose": "services:\n  readeck:\n    image: codeberg.org/readeck/readeck:latest\n    container_name: readeck\n    restart: unless-stopped\n    ports:\n      - \"${READECK_PORT:-8000}:8000\"\n    volumes:\n      - readeck-data:/readeck\n\nvolumes:\n  readeck-data:\n"
+ },
+ {
+  "id": "lubelogger",
+  "name": "LubeLogger",
+  "category": "Home",
+  "icon": "lubelogger",
+  "description": "Vehicle maintenance and fuel log.",
+  "compose": "services:\n  lubelogger:\n    image: ghcr.io/hargata/lubelogger:latest\n    container_name: lubelogger\n    restart: unless-stopped\n    ports:\n      - \"${LUBELOGGER_PORT:-8080}:8080\"\n    volumes:\n      - ./data:/App/data\n      - ./keys:/root/.aspnet/DataProtection-Keys\n"
+ },
+ {
+  "id": "rest-server",
+  "name": "Restic REST server",
+  "category": "Backup",
+  "icon": "restic",
+  "description": "A backup target on another machine for Trinity backups.",
+  "compose": "services:\n  rest-server:\n    image: restic/rest-server:latest\n    container_name: rest-server\n    restart: unless-stopped\n    ports:\n      - \"${REST_PORT:-8000}:8000\"\n    environment:\n      DISABLE_AUTHENTICATION: \"1\"\n    volumes:\n      - ${BACKUP_DIR:-/srv/backups/restic}:/data\n",
+  "note": "No login as it is: keep it inside your network. In Trinity, add a repository of type REST with http://<this machine>:8000/<name>."
+ },
+ {
   "id": "mailcow",
   "name": "mailcow",
   "category": "Mail",

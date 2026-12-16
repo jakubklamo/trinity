@@ -4,7 +4,7 @@ import { notify } from '../notify/notify.ts';
 import { parse, z } from '../validate.ts';
 import { fail, hashPassword, tempPassword } from '../util.ts';
 import { requireAuth } from './sessions.ts';
-import { createUser, getUser, getUserByName, publicUser, type UserRow } from './users.ts';
+import { createUser, getUser, getUserByName, publicUser, isOwner, type UserRow } from './users.ts';
 
 const role = z.enum(['admin', 'operator', 'viewer']);
 const adminCount = () => (db.prepare("SELECT COUNT(*) n FROM users WHERE role = 'admin' AND disabled = 0").get() as { n: number }).n;
@@ -29,13 +29,15 @@ export default async function adminRoutes(app: FastifyInstance) {
 
   app.patch('/api/users/:id', admin, async (req) => {
     const id = Number((req.params as { id: string }).id);
-    const b = parse(z.object({ role: role.optional(), envAccess: z.boolean().optional(), dockerAccess: z.boolean().optional(), disabled: z.boolean().optional() }), req.body);
+    const b = parse(z.object({ role: role.optional(), envAccess: z.boolean().optional(), dockerAccess: z.boolean().optional(), shellAccess: z.boolean().optional(), disabled: z.boolean().optional() }), req.body);
     const u = getUser(id) ?? fail(404, 'User not found');
+    if (b.shellAccess !== undefined && !isOwner(req.user!)) fail(403, 'Only the owner (the first admin) gives shell access', 'FORBIDDEN');
     const demoting = u.role === 'admin' && ((b.role && b.role !== 'admin') || b.disabled);
     if (demoting && adminCount() <= 1) fail(400, 'At least one active admin must remain');
     if (b.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role, id);
     if (b.envAccess !== undefined) db.prepare('UPDATE users SET env_access = ? WHERE id = ?').run(b.envAccess ? 1 : 0, id);
     if (b.dockerAccess !== undefined) db.prepare('UPDATE users SET docker_access = ? WHERE id = ?').run(b.dockerAccess ? 1 : 0, id);
+    if (b.shellAccess !== undefined) db.prepare('UPDATE users SET shell_access = ? WHERE id = ?').run(b.shellAccess ? 1 : 0, id);
     if (b.disabled !== undefined) {
       db.prepare('UPDATE users SET disabled = ? WHERE id = ?').run(b.disabled ? 1 : 0, id);
       if (b.disabled) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);

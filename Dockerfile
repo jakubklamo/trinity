@@ -29,7 +29,6 @@ COPY --from=deps /app/server/node_modules ./node_modules
 COPY server/package.json ./
 COPY server/src ./src
 COPY --from=web /app/web/dist /app/web/dist
-# prebuilt Android app, offered for download in Settings → Mobile app
 EXPOSE 6482 6483
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:6482/api/version >/dev/null || exit 1

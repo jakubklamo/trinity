@@ -12,7 +12,22 @@ const KIND = { adguard: 'AdGuard Home', pihole: 'Pi-hole' } as const;
 /** AdGuard Home / Pi-hole servers that get local DNS records for new domains. */
 export default function DnsServers({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const { data, reload } = useApi<DnsServer[]>('/api/dns/servers');
-  const { data: status } = useApi<DnsRecords>('/api/dns/records');
+  const { data: status, reload: reloadRecords } = useApi<DnsRecords>('/api/dns/records');
+  const toast = useToast();
+  const [q, setQ] = useState('');
+  const report = (out: { server: string; ok: boolean; error?: string }[], ok: string) => {
+    const bad = out.filter((x) => !x.ok);
+    if (bad.length) toast.error(bad.map((x) => x.error).join('\n')); else toast.ok(ok);
+    reloadRecords(); onChanged();
+  };
+  const editRecord = async (r: { domain: string; answer: string }) => {
+    const v = await dialog.prompt(`Change ${r.domain}`, { label: 'Name and IP, like: app.example.com 192.168.1.10', initial: `${r.domain} ${r.answer}` }, { confirm: 'Save' });
+    const [domain, answer] = (v ?? '').trim().split(/\s+/);
+    if (!domain || !answer || (domain === r.domain && answer === r.answer)) return;
+    try { report(await api.post('/api/dns/records/update', { from: { domain: r.domain, answer: r.answer }, to: { domain, answer } }), 'Record changed'); } catch (e) { toast.error(e); }
+  };
+  const records = [...new Map((status?.records ?? []).filter((r) => !q || `${r.domain} ${r.answer}`.includes(q.toLowerCase())).map((r) => [`${r.domain} ${r.answer}`, r])).values()]
+    .sort((a, b) => a.domain.localeCompare(b.domain));
   const dialog = useDialog();
   const [edit, setEdit] = useState<Partial<DnsServer> | null>(null);
   if (edit) return <Editor s={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); onChanged(); }} />;
@@ -34,6 +49,24 @@ export default function DnsServers({ onClose, onChanged }: { onClose: () => void
           );
         })}</tbody></table>
       )}
+      {!!status?.records.length && <>
+        <div className="row" style={{ gap: 10, marginTop: 6 }}><span className="label grow" style={{ fontSize: 10.5 }}>Records</span>
+          <input className="input" style={{ width: 200 }} placeholder="Filter" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div style={{ maxHeight: 320, overflow: 'auto' }}><table className="table"><tbody>{records.map((r) => (
+          <tr key={`${r.domain} ${r.answer}`}>
+            <td className="mono" style={{ fontSize: 12.5 }}>{r.domain}</td>
+            <td className="mono dim" style={{ fontSize: 12.5 }}>{r.answer}</td>
+            <td className="dim hide-sm" style={{ fontSize: 11.5 }}>{status.records.filter((x) => x.domain === r.domain && x.answer === r.answer).map((x) => x.server).join(', ')}</td>
+            <td className="actions">
+              <button className="btn sm ghost icon" title="Change" onClick={() => editRecord(r)}><Pencil /></button>
+              <AsyncButton className="btn sm ghost icon" title="Delete" onClick={async () => {
+                if (!(await dialog.confirm(`Delete ${r.domain}?`, `The record ${r.domain} → ${r.answer} is removed from every DNS server.`, { confirm: 'Delete', danger: true }))) return;
+                try { report(await api.post('/api/dns/records/delete', { domain: r.domain, answer: r.answer }), 'Record deleted'); } catch (e) { toast.error(e); }
+              }}><Trash2 /></AsyncButton>
+            </td>
+          </tr>
+        ))}</tbody></table></div>
+      </>}
     </Modal>
   );
 }

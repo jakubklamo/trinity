@@ -7,8 +7,9 @@ import { useToast, Modal } from '../../ui/Feedback.tsx';
 import { useTask } from '../../ui/Tasks.tsx';
 import { AsyncButton, Switch } from '../../ui/Bits.tsx';
 import { bytes } from '../../format.ts';
+import { limitError } from './limits.ts';
 
-interface Limits { support: { memory: boolean; cpu: boolean; swap: boolean; cgroup: string; os: string }; project?: string; service?: string; editable: boolean; self: boolean; running: { memory: number | null; cpus: number | null }; inCompose: { memory: string | null; cpus: number | null } | null }
+interface Limits { host?: { cpus: number | null; memory: number | null }; support: { memory: boolean; cpu: boolean; swap: boolean; cgroup: string; os: string }; project?: string; service?: string; editable: boolean; self: boolean; running: { memory: number | null; cpus: number | null }; inCompose: { memory: string | null; cpus: number | null } | null }
 
 /** Memory and CPU limits of a container, kept in its compose file. */
 export default function LimitsCard({ id, title, help = true }: { id: string; title?: string; help?: boolean }) {
@@ -38,10 +39,11 @@ function Editor({ id, l, onClose, onSaved }: { id: string; l: Limits; onClose: (
   const [mem, setMem] = useState(l.inCompose?.memory ?? '');
   const [cpus, setCpus] = useState(l.inCompose?.cpus ? String(l.inCompose.cpus) : '');
   const [apply, setApply] = useState(true);
+  const err = limitError(mem, cpus, l.host);
   return (
     <Modal title={`Limits for ${l.service}`} onClose={onClose} footer={<>
       <span className="grow" /><button className="btn ghost" onClick={onClose}>Cancel</button>
-      <AsyncButton className="btn primary" onClick={async () => {
+      <AsyncButton className="btn primary" disabled={!!err} onClick={async () => {
         try {
           const body = { memory: mem.trim() || null, cpus: cpus ? Number(cpus) : null, apply };
           if (apply && !l.self) await task('POST', `/api/containers/${id}/limits`, body);
@@ -52,8 +54,9 @@ function Editor({ id, l, onClose, onSaved }: { id: string; l: Limits; onClose: (
     </>}>
       <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>Written into the stack's compose file ({l.project}), so they stay after updates. A snapshot is taken first. Leave a field empty for no limit.</p>
       <div className="grid cols-2">
-        <label className="field"><span>Memory</span><input className="input mono" placeholder="e.g. 512m or 2g" value={mem} onChange={(e) => setMem(e.target.value)} /><small>Now using about {l.running.memory ? bytes(l.running.memory) : 'no limit'}; leave headroom.</small></label>
-        <label className="field"><span>CPU cores</span><input className="input mono" inputMode="decimal" placeholder="e.g. 1.5" value={cpus} onChange={(e) => setCpus(e.target.value.replace(',', '.'))} /></label>
+        <label className="field"><span>Memory</span><input className="input mono" placeholder="e.g. 512m or 2g" value={mem} onChange={(e) => setMem(e.target.value)} /><small>{err?.mem ? <span style={{ color: 'var(--danger)' }}>{err.mem}</span> : <>Now using about {l.running.memory ? bytes(l.running.memory) : 'no limit'}; leave headroom.</>}</small></label>
+        <label className="field"><span>CPU cores</span><input className="input mono" type="number" min={0.05} max={l.host?.cpus ?? undefined} step={0.25} placeholder="e.g. 1.5" value={cpus} onChange={(e) => setCpus(e.target.value.replace(',', '.'))} />
+          {err?.cpu ? <small style={{ color: 'var(--danger)' }}>{err.cpu}</small> : l.host?.cpus ? <small>This server has {l.host.cpus} cores{l.host.memory ? ` and ${bytes(l.host.memory)} of memory` : ''}.</small> : null}</label>
       </div>
       <Switch on={apply} onChange={setApply} label="Recreate the service now to apply them" />
     </Modal>
@@ -75,3 +78,4 @@ export function CgroupHelp({ s }: { s: Limits['support'] }) {
     </div>
   );
 }
+

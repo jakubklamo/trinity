@@ -37,9 +37,10 @@ export default async function limitRoutes(app: FastifyInstance) {
       }
     }
     // the kernel must offer memory / CPU cgroups, or Docker ignores limits (often off on Raspberry Pi)
-    const d = await docker.info().catch(() => null) as { MemoryLimit?: boolean; SwapLimit?: boolean; CpuCfsQuota?: boolean; CgroupVersion?: string; OperatingSystem?: string } | null;
+    const d = await docker.info().catch(() => null) as { NCPU?: number; MemTotal?: number; MemoryLimit?: boolean; SwapLimit?: boolean; CpuCfsQuota?: boolean; CgroupVersion?: string; OperatingSystem?: string } | null;
     return {
       support: { memory: d?.MemoryLimit !== false, cpu: d?.CpuCfsQuota !== false, swap: d?.SwapLimit !== false, cgroup: d?.CgroupVersion ?? '', os: d?.OperatingSystem ?? '' },
+      host: { cpus: d?.NCPU ?? null, memory: d?.MemTotal ?? null },
       project, service, editable: !!inCompose, self: isSelf(info.Id),
       running: { memory: info.HostConfig.Memory || null, cpus: info.HostConfig.NanoCpus ? info.HostConfig.NanoCpus / 1e9 : null },
       inCompose,
@@ -53,6 +54,9 @@ export default async function limitRoutes(app: FastifyInstance) {
     const { info, project, service } = await locate((req.params as { id: string }).id);
     if (!project || !service) fail(400, 'Limits can only be saved for containers of a compose stack');
     if (b.memory && toBytes(b.memory) < 6 * 1024 * 1024) fail(400, 'Docker needs at least 6 MB of memory');
+    const host = await docker.info().catch(() => null) as { NCPU?: number; MemTotal?: number } | null;
+    if (b.cpus && host?.NCPU && b.cpus > host.NCPU) fail(400, `This server has ${host.NCPU} CPU cores, so the limit can be at most ${host.NCPU}`);
+    if (b.memory && host?.MemTotal && toBytes(b.memory) > host.MemTotal) fail(400, `This server has ${Math.floor(host.MemTotal / 1024 ** 2)} MB of memory, so the limit cannot be higher`);
     const s = await getStack(project!);
     const { dir, file } = requireFiles(s);
     const path = join(dir, file);

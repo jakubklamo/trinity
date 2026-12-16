@@ -1,7 +1,11 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { Server, AlertTriangle, ArrowUpCircle, ArrowRight } from 'lucide-react';
+import { Server, AlertTriangle, ArrowUpCircle, ArrowRight, Activity, LineChart } from 'lucide-react';
 import { useApi } from '../../hooks.ts';
+import { api } from '../../api.ts';
+import { useAuth } from '../../auth.tsx';
+import { useToast } from '../../ui/Feedback.tsx';
+import { AsyncButton } from '../../ui/Bits.tsx';
 import { Dot, Skeleton } from '../../ui/Bits.tsx';
 import { bytesPair, duration } from '../../format.ts';
 import { setHost } from '../../host.ts';
@@ -28,6 +32,18 @@ export default function Overview() {
   const nav = useNavigate();
   useEffect(() => { const t = setInterval(reload, 30_000); return () => clearInterval(t); }, [reload]);
   const open = (id: string, path = '/docker') => { setHost(id); nav(path); };
+  const { can } = useAuth();
+  const toast = useToast();
+  const { data: monitors, reload: reloadMonitors } = useApi<{ id: number; type: string; target: string; status: number | null }[]>('/api/monitors');
+  const monitorOf = (id: string) => monitors?.find((m) => m.type === 'server' && m.target === id);
+  /** Opens the server's uptime monitor, making one first (up, Docker answering, disk and memory). */
+  const watch = async (r: Row) => {
+    let m = monitorOf(r.id);
+    try {
+      if (!m) { m = await api.post<{ id: number; type: string; target: string; status: null }>('/api/monitors', { name: r.id === 'local' ? (r.hostname ?? 'This server') : r.name, type: 'server', target: r.id, interval: 60, retries: 2, group: 'Servers' }); reloadMonitors(); }
+      nav(`/monitor/${m.id}`);
+    } catch (e) { toast.error(e); }
+  };
   if (!data) return <div className="grid cols-2"><div className="card card-body"><Skeleton lines={6} /></div><div className="card card-body"><Skeleton lines={6} /></div></div>;
   const tot = data.reduce((a, r) => ({ running: a.running + (r.containers?.running ?? 0), total: a.total + (r.containers?.total ?? 0), updates: a.updates + (r.updates ?? 0), problems: a.problems + (r.problems?.length ?? 0) }), { running: 0, total: 0, updates: 0, problems: 0 });
   return (
@@ -47,6 +63,9 @@ export default function Overview() {
                 <h3 style={{ margin: 0 }}>{r.name}</h3>
                 <div className="dim mono" style={{ fontSize: 11 }}>{r.ok ? `${r.hostname} · Docker ${r.docker ?? '?'} · up ${duration(r.uptime ?? 0)}` : 'unreachable'}</div>
               </div>
+              <button className="btn sm ghost icon" title="Usage history (Metrics)" onClick={() => open(r.id, '/monitor/metrics')}><LineChart /></button>
+              {(monitorOf(r.id) || can('operator')) && <AsyncButton className="btn sm ghost icon" title={monitorOf(r.id) ? 'Uptime monitor' : 'Watch this server: alerts when it goes down, Docker stops answering or the disk fills up'} onClick={() => watch(r)}>
+                <Activity style={monitorOf(r.id) ? { color: monitorOf(r.id)!.status === 0 ? 'var(--danger)' : 'var(--ok)' } : undefined} /></AsyncButton>}
               <button className="btn sm" onClick={() => open(r.id)}>Open<ArrowRight /></button>
             </div>
             <div className="card-body col" style={{ gap: 12 }}>

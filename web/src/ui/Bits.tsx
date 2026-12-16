@@ -14,10 +14,10 @@ export function containerState(c: { state: string; health?: string }) {
   return c.state;
 }
 
-export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label?: ReactNode; disabled?: boolean }) {
+export function Switch({ on, onChange, label, disabled, title }: { on: boolean; onChange: (v: boolean) => void; label?: ReactNode; disabled?: boolean; title?: string }) {
   return (
     <label className="check" style={disabled ? { opacity: .5, pointerEvents: 'none' } : undefined}>
-      <span className={`switch${on ? ' on' : ''}`} role="switch" aria-checked={on} tabIndex={0}
+      <span className={`switch${on ? ' on' : ''}`} role="switch" aria-checked={on} tabIndex={0} title={title} aria-label={title}
         onClick={() => onChange(!on)} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange(!on); } }} />
       {label && <span>{label}</span>}
     </label>
