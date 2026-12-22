@@ -12,12 +12,13 @@ import { requireAuth, requireEnvAccess } from '../auth/sessions.ts';
 import { docker, bus } from './client.ts';
 import { ndjson, textStream } from '../stream.ts';
 import {
-  listStacks, getStack, requireFiles, writeAtomic, validateCompose, createStack, removeStackDir, compose, toContainerInfo, stackFolders,
+  hasUpdate, listStacks, getStack, requireFiles, writeAtomic, validateCompose, createStack, removeStackDir, compose, toContainerInfo, stackFolders, pullImages,
   type StackSummary,
 } from './stacks.ts';
-import { listSnapshots, createSnapshot, deleteSnapshot, readSnapshotFile, restoreSnapshot, getSnapshot } from './snapshots.ts';
+import { listSnapshots, createSnapshot, deleteSnapshot, readSnapshotFile, restoreSnapshot, getSnapshot, compareSnapshot } from './snapshots.ts';
 import { enqueue, listJobs, getJob, cancelJob, clearFinished, follow, summary } from '../jobs.ts';
 import { isSelf, runViaHelper } from './self.ts';
+import { disconnect, gitFor, gitPull } from './git.ts';
 import { refreshLocal } from './updates.ts';
 import { scanAfterUpdate } from './scan.ts';
 
@@ -64,9 +65,9 @@ export function queueAction(s: StackSummary, action: Action, service?: string, u
   const svc = service ? [service] : [];
   const username = user?.username ?? 'scheduler';
   return enqueue({
-    title: `${VERB[action]} ${service ? `${s.name}/${service}` : s.name}`, stack: s.name, user,
+    title: `${VERB[action]} ${service ? `${s.name}/${service}` : s.name}`, stack: s.name, user, exclusive: touchesSelf(s, service),
     run: async (out) => {
-      const cur = await getStack(s.name);
+      let cur = await getStack(s.name);
       try {
         // Stacks whose files we cannot see can still be driven container by container.
         if (!cur.composeFile) {
@@ -78,7 +79,7 @@ export function queueAction(s: StackSummary, action: Action, service?: string, u
         }
         const viaHelper = touchesSelf(cur, service);
         const run = async (args: string[]) => {
-          if (viaHelper && args[0] !== 'pull') return runViaHelper(cur.name, cur.dir!, cur.composeFile!, args, out);
+          if (viaHelper && args[0] !== 'pull' && args[0] !== 'build') return runViaHelper(cur, args, out);
           out(`$ docker compose ${args.join(' ')}\n`);
           return compose(cur, args, out);
         };
@@ -101,7 +102,12 @@ export function queueAction(s: StackSummary, action: Action, service?: string, u
               const snap = await createSnapshot(cur, 'auto', `before ${action}`, username);
               out(`Snapshot ${snap.id} saved (${snap.images.length} images pinned)\n`);
             }
-            const code = await run(['pull', ...svc]);
+            const git = action === 'update' && !service && cur.git?.pullOnUpdate ? gitFor(cur.dir) : undefined;
+            if (git) {
+              if (!(await gitPull(git, out)).ok) return 1;
+              cur = await getStack(s.name);
+            }
+            const code = await pullImages(cur, service, run);
             if (code !== 0 || action === 'pull') return code;
             const up = await run(['up', '-d', '--remove-orphans', ...svc]);
             if (up === 0) scanAfterUpdate(cur.name);
@@ -152,7 +158,9 @@ export default async function dockerRoutes(app: FastifyInstance) {
           await createSnapshot(cur, 'manual', 'before delete', username);
           const code = await compose(cur, ['down', '--remove-orphans'], out);
           if (code !== 0) return code;
+          const git = gitFor(cur.dir);
           await removeStackDir(cur.dir!);
+          if (git && !gitFor(join(cur.dir!, '..'))) await disconnect(git); // the stack was the whole repository
           out(`Removed ${cur.dir}\n`);
           return 0;
         } finally { changed(s.name); }
@@ -177,7 +185,7 @@ export default async function dockerRoutes(app: FastifyInstance) {
     if (action !== 'pull' && action !== 'update') fail(400, 'Only pull and update can run on all stacks');
     const { onlyUpdates } = parse(z.object({ onlyUpdates: z.boolean().default(false) }).default({ onlyUpdates: false }), req.body ?? {});
     const { stacks } = await listStacks();
-    const targets = stacks.filter((s) => s.composeFile && s.status !== 'inactive' && (!onlyUpdates || s.updates > 0));
+    const targets = stacks.filter((s) => s.composeFile && s.status !== 'inactive' && (!onlyUpdates || hasUpdate(s)));
     // Trinity's own stack last, so its restart does not cut the queue short
     targets.sort((a, b) => Number(a.self) - Number(b.self));
     return { jobs: targets.map((s) => summary(queueStackAction(req, s, action))) };
@@ -275,6 +283,17 @@ export default async function dockerRoutes(app: FastifyInstance) {
     return { content: await readSnapshotFile(name, id, file) };
   });
 
+  app.get('/api/stacks/:name/snapshots/:id/compare', operator, async (req) => {
+    const { name, id } = req.params as { name: string; id: string };
+    const { to } = parse(z.object({ to: z.string().max(60).optional() }), req.query);
+    const r = await compareSnapshot(await getStack(name), id, to || undefined);
+    const secret = (f: string) => f === '.env' || f.endsWith('.env');
+    // the page asks for the password and comes back
+    if (r.files.some((f) => secret(f.name)) && (req.query as { env?: string }).env === '1') requireEnvAccess(req);
+    else r.files = r.files.map((f) => (secret(f.name) ? { name: f.name, before: null, after: null, secret: true } : f));
+    return r;
+  });
+
   app.delete('/api/stacks/:name/snapshots/:id', operator, async (req) => {
     const { name, id } = req.params as { name: string; id: string };
     await deleteSnapshot(name, id);
@@ -289,7 +308,7 @@ export default async function dockerRoutes(app: FastifyInstance) {
     const username = req.user!.username;
     audit({ ...who(req), action: 'snapshot.restore', target: name, detail: { id } });
     const job = enqueue({
-      title: `Roll back ${name}`, stack: name, user: me(req),
+      title: `Roll back ${name}`, stack: name, user: me(req), exclusive: s.self,
       run: async (out) => {
         try {
           const cur = await getStack(name);
@@ -297,7 +316,7 @@ export default async function dockerRoutes(app: FastifyInstance) {
           out(`Current state saved as ${safety.id}\n`);
           await restoreSnapshot(cur, id, out);
           const fresh = await getStack(name);
-          if (fresh.self && fresh.dir && fresh.composeFile) return runViaHelper(fresh.name, fresh.dir, fresh.composeFile, ['up', '-d', '--remove-orphans'], out);
+          if (fresh.self && fresh.dir && fresh.composeFile) return runViaHelper(fresh, ['up', '-d', '--remove-orphans'], out);
           out('$ docker compose up -d --remove-orphans\n');
           return await compose(fresh, ['up', '-d', '--remove-orphans'], out);
         } finally { changed(name); refreshLocal(); }

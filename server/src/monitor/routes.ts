@@ -1,9 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { db, audit } from '../db.ts';
 import { parse, z } from '../validate.ts';
 import { fail, token } from '../util.ts';
 import { requireAuth } from '../auth/sessions.ts';
+import { ROLE_RANK } from '../auth/users.ts';
 import { runCheck, type MonitorRow, type Config } from './checks.ts';
+import { maintenance, quiet } from '../notify/maintenance.ts';
 import { reschedule, getMonitor, pushBeat } from './runner.ts';
 
 const viewer = { preHandler: requireAuth() };
@@ -22,6 +24,10 @@ function uptime(id: number, ms: number) {
   return { uptime: r.n ? r.up / r.n : null, ping: r.pn ? Math.round(r.ps / r.pn) : null };
 }
 
+/** Headers, keywords and push tokens can hold secrets: only for those who may edit monitors. */
+const forViewer = <T extends ReturnType<typeof summary>>(m: T): T => ({ ...m, config: { certDays: (m.config as Config).certDays }, pushToken: null, target: m.target.replace(/\/\/[^/@]*@/, '//').replace(/\?.*$/, '') });
+const mayEdit = (req: FastifyRequest) => ROLE_RANK[req.user!.role] >= ROLE_RANK.operator;
+
 function summary(m: MonitorRow) {
   const last = db.prepare('SELECT ts, status, ping, message FROM monitor_beats WHERE monitor_id = ? ORDER BY ts DESC LIMIT 1').get(m.id) as Beat | undefined;
   const recent = (db.prepare('SELECT status, ping FROM monitor_beats WHERE monitor_id = ? ORDER BY ts DESC LIMIT 50').all(m.id) as { status: number; ping: number | null }[]).reverse();
@@ -29,7 +35,7 @@ function summary(m: MonitorRow) {
     id: m.id, name: m.name, type: m.type, target: m.target, config: JSON.parse(m.config), interval: m.interval, retries: m.retries,
     enabled: !!m.enabled, group: m.group_name, pushToken: m.push_token, position: m.position,
     status: m.enabled ? (last?.status ?? null) : -1, lastCheck: last?.ts ?? null, ping: last?.ping ?? null, message: last?.message ?? null,
-    uptime24: uptime(m.id, 86_400_000).uptime, recent,
+    uptime24: uptime(m.id, 86_400_000).uptime, recent, maintenance: quiet('monitors', `/monitor/${m.id}`),
   };
 }
 
@@ -51,7 +57,7 @@ function validateTarget(type: string, target: string) {
 }
 
 export default async function monitorRoutes(app: FastifyInstance) {
-  app.get('/api/monitors', viewer, async () => (db.prepare('SELECT * FROM monitors ORDER BY position, name').all() as unknown as MonitorRow[]).map(summary));
+  app.get('/api/monitors', viewer, async (req) => (db.prepare('SELECT * FROM monitors ORDER BY position, name').all() as unknown as MonitorRow[]).map((m) => (mayEdit(req) ? summary(m) : forViewer(summary(m)))));
 
   app.get('/api/monitors/:id', viewer, async (req) => {
     const m = getMonitor(Number((req.params as { id: string }).id)) ?? fail(404, 'Monitor not found');
@@ -64,7 +70,7 @@ export default async function monitorRoutes(app: FastifyInstance) {
     const events: Beat[] = [];
     for (const b of all) if (!events.length || events[events.length - 1].status !== b.status) events.push(b);
     return {
-      ...summary(m), beats, days,
+      ...(mayEdit(req) ? summary(m) : forViewer(summary(m))), beats, days,
       uptimes: { '24h': uptime(m.id, 86_400_000), '7d': uptime(m.id, 7 * 86_400_000), '30d': uptime(m.id, 30 * 86_400_000), '90d': uptime(m.id, 90 * 86_400_000) },
       events: events.reverse().slice(0, 30),
     };
@@ -84,12 +90,12 @@ export default async function monitorRoutes(app: FastifyInstance) {
 
   /** Many at once, e.g. from dashboard tiles. */
   app.post('/api/monitors/bulk', operator, async (req) => {
-    const { monitors } = parse(z.object({ monitors: z.array(body).max(100) }), req.body);
+    const { monitors } = parse(z.object({ monitors: z.array(body).max(500) }), req.body);
     const ids: number[] = [];
     for (const b of monitors) {
       validateTarget(b.type, b.target);
-      const r = db.prepare('INSERT INTO monitors (name, type, target, config, interval, retries, enabled, group_name, position, created_at) VALUES (?,?,?,?,?,?,1,?,0,?)')
-        .run(b.name, b.type, b.target, JSON.stringify(b.config), b.interval, b.retries, b.group || null, Date.now());
+      const r = db.prepare('INSERT INTO monitors (name, type, target, config, interval, retries, enabled, group_name, push_token, position, created_at) VALUES (?,?,?,?,?,?,?,?,?,0,?)')
+        .run(b.name, b.type, b.target, JSON.stringify(b.config), b.interval, b.retries, b.enabled ? 1 : 0, b.group || null, b.type === 'push' ? token(18) : null, Date.now());
       ids.push(Number(r.lastInsertRowid));
     }
     ids.forEach((id) => reschedule(id));
@@ -170,12 +176,14 @@ export default async function monitorRoutes(app: FastifyInstance) {
     if (!p) fail(404, 'Status page not found');
     const ids = JSON.parse(p!.monitors) as number[];
     const list = ids.map((id) => getMonitor(id)).filter(Boolean) as MonitorRow[];
+    const work = maintenance();
     return {
       title: p!.title, description: p!.description,
+      maintenance: work && list.some((m) => quiet('monitors', `/monitor/${m.id}`)) ? { until: work.until, note: work.note } : null,
       monitors: list.map((m) => {
         const s = summary(m);
         const days = db.prepare('SELECT day, up, down FROM monitor_daily WHERE monitor_id = ? AND day >= ? ORDER BY day').all(m.id, new Date(since(90 * 86_400_000)).toISOString().slice(0, 10));
-        return { name: m.name, group: m.group_name, status: s.status, uptime24: s.uptime24, uptime90: uptime(m.id, 90 * 86_400_000).uptime, days };
+        return { name: m.name, group: m.group_name, status: s.status, maintenance: s.maintenance, uptime24: s.uptime24, uptime90: uptime(m.id, 90 * 86_400_000).uptime, days };
       }),
     };
   });

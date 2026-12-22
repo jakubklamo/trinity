@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { translate } from './i18n/plugin.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [translate(), react()],
   server: {
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:6482', changeOrigin: false } },

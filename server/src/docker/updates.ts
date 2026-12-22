@@ -1,5 +1,6 @@
 // Update watcher: compares the digest of each image tag in the registry with the local image.
 // Uses the daemon's /distribution endpoint, so registry auth and mirrors work like `docker pull`.
+import { checkGit } from './git.ts';
 import { db, settings } from '../db.ts';
 import { docker, bus } from './client.ts';
 import { log } from '../log.ts';
@@ -57,6 +58,7 @@ export async function checkUpdates(reason = 'scheduled') {
   running = true;
   bus.emit('event', { type: 'updates' });
   const found: { ref: string; containers: string[] }[] = [];
+  await checkGit().catch((e: Error) => log.warn('Git check failed:', e.message));
   try {
     const containers = await docker.listContainers({ all: true });
     const refs = new Map<string, string[]>();

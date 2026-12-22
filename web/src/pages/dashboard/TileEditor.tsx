@@ -35,7 +35,7 @@ export default function TileEditor({ tile, onSave, onClose }: { tile: Tile; onSa
 
   const valid = (t.type !== 'app' || !!t.url) && (t.type !== 'integration' || !!t.integration);
   return (
-    <Modal title={`${tile.type ? 'Edit' : 'New'} ${TILE_TYPES.find((x) => x.type === t.type)?.label.toLowerCase()} tile`} onClose={onClose}
+    <Modal title={tile.type ? `Edit tile: ${TILE_TYPES.find((x) => x.type === t.type)?.label}` : `New tile: ${TILE_TYPES.find((x) => x.type === t.type)?.label}`} onClose={onClose}
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!valid} onClick={() => onSave(t)}>Save tile</button></>}>
       {t.type === 'app' && (
         <>
@@ -82,6 +82,7 @@ export default function TileEditor({ tile, onSave, onClose }: { tile: Tile; onSa
           <label className="field"><span>Text</span><textarea className="input" rows={5} value={t.text ?? ''} onChange={(e) => set({ text: e.target.value })} /></label>
         </>
       )}
+      {t.type === 'ups' && <label className="field"><span>Title <span className="dim">(optional)</span></span><input className="input" value={t.title ?? ''} onChange={(e) => set({ title: e.target.value })} /></label>}
       {t.type === 'weather' && (
         <div className="grid cols-3">
           <label className="field"><span>Place</span><input className="input" placeholder="e.g. Berlin or 52.52,13.40" value={t.place ?? ''} onChange={(e) => set({ place: e.target.value || undefined })} /></label>

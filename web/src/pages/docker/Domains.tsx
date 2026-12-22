@@ -7,6 +7,7 @@ import { api } from '../../api.ts';
 import { useAuth } from '../../auth.tsx';
 import { useToast, useDialog, Modal } from '../../ui/Feedback.tsx';
 import { AsyncButton, Empty, Skeleton, Switch } from '../../ui/Bits.tsx';
+import { locale } from '../../i18n.ts';
 
 interface Domain {
   key: string; domains: string[]; source: 'npm' | 'traefik' | 'caddy'; npmId?: number; enabled: boolean; target: string;
@@ -25,7 +26,7 @@ function Cert({ s }: { s: Domain['ssl'] }) {
   if (!s.expires) return <span className="pill" title={s.error}><Lock width={11} />{s.error ? 'unknown' : 'HTTPS'}</span>;
   const days = Math.floor((s.expires - Date.now()) / 86_400_000);
   const cls = days < 3 ? ' crit' : days <= 14 ? ' high' : '';
-  return <span className={`pill sev${cls}`} title={`${s.issuer ?? ''} · until ${new Date(s.expires).toLocaleDateString()}`}><Lock width={11} />{days < 0 ? 'expired' : `${days} days`}</span>;
+  return <span className={`pill sev${cls}`} title={`${s.issuer ?? ''} · until ${new Date(s.expires).toLocaleDateString(locale)}`}><Lock width={11} />{days < 0 ? 'expired' : `${days} days`}</span>;
 }
 
 /** A record for the name itself or a matching wildcard (*.example.com). */

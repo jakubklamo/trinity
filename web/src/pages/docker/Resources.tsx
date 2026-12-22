@@ -1,3 +1,4 @@
+import { locale } from '../../i18n.ts';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
 import { Boxes, Layers, HardDrive, Network, Share2, Gauge, Plus, Trash2, Download, Search, Link2, Unlink, Eraser, ScrollText, Lock, Server, ShieldCheck, ShieldAlert } from 'lucide-react';
@@ -385,7 +386,7 @@ function System() {
         {!events ? <div className="card-body"><Skeleton lines={5} /></div> : !events.length ? <Empty icon={<ScrollText />}>No events yet.</Empty> : (
           <div style={{ maxHeight: 460, overflow: 'auto' }}><table className="table"><tbody>{events.slice(0, 300).map((e, i) => (
             <tr key={i} style={e.project ? { cursor: 'pointer' } : undefined} onClick={() => e.project && nav(`/docker/stacks/${e.project}`)}>
-              <td className="dim" style={{ whiteSpace: 'nowrap', width: 150 }} title={dateTime(e.ts)}>{new Date(e.ts).toLocaleTimeString()}</td>
+              <td className="dim" style={{ whiteSpace: 'nowrap', width: 150 }} title={dateTime(e.ts)}>{new Date(e.ts).toLocaleTimeString(locale)}</td>
               <td><span className="pill">{e.type}</span></td>
               <td className="mono" style={{ fontSize: 12, color: /die|kill|destroy|delete|unhealthy/.test(e.action) ? 'var(--danger)' : undefined }}>{e.action}</td>
               <td className="ellipsis" style={{ maxWidth: 320 }}>{e.name}</td>

@@ -1,3 +1,4 @@
+import { locale, t } from './i18n.ts';
 export function bytes(n: number) {
   if (!n) return '0 B';
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -5,16 +6,16 @@ export function bytes(n: number) {
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
 }
 export function ago(ts: number | string | null | undefined) {
-  if (!ts) return 'never';
-  const t = typeof ts === 'string' ? Date.parse(ts) : ts < 1e12 ? ts * 1000 : ts;
-  const s = Math.round((Date.now() - t) / 1000);
+  if (!ts) return t('never');
+  const at = typeof ts === 'string' ? Date.parse(ts) : ts < 1e12 ? ts * 1000 : ts;
+  const s = Math.round((Date.now() - at) / 1000);
   if (s < 45) return 'just now';
-  const steps: [number, string][] = [[60, 'min'], [24, 'h'], [30, 'd'], [12, 'mo']];
+  const steps: [number, string, Intl.RelativeTimeFormatUnit][] = [[60, 'min', 'minute'], [24, 'h', 'hour'], [30, 'd', 'day'], [12, 'mo', 'month'], [Infinity, 'y', 'year']];
   let v = s / 60;
-  for (const [k, l] of steps) { if (v < k) return `${Math.round(v)} ${l} ago`; v /= k; }
-  return `${Math.round(v)} y ago`;
+  for (const [k, l, unit] of steps) { if (v < k) return locale ? new Intl.RelativeTimeFormat(locale, { style: 'short' }).format(-Math.round(v), unit) : `${Math.round(v)} ${l} ago`; v /= k; }
+  return '';
 }
-export const dateTime = (ts: number) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export const dateTime = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 export function duration(sec: number) {
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;

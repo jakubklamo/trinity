@@ -1,6 +1,8 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router';
-import { Plus, Activity, Globe, Gauge, MoreHorizontal, Pause, Play, Pencil, Trash2, Download, ExternalLink } from 'lucide-react';
+import { Plus, Activity, Globe, Gauge, MoreHorizontal, Pause, Play, Pencil, Trash2, Download, ExternalLink, Wrench, PlugZap, FileUp, LayoutGrid } from 'lucide-react';
+import ImportTools, { TOOLS } from '../settings/ImportTools.tsx';
+import { MaintenanceDialog } from '../../ui/Maintenance.tsx';
 import { api } from '../../api.ts';
 import { useApi, useLive } from '../../hooks.ts';
 import { useAuth } from '../../auth.tsx';
@@ -14,6 +16,7 @@ import StatusPages from './StatusPages.tsx';
 
 const MonitorDetail = lazy(() => import('./MonitorDetail.tsx'));
 const Metrics = lazy(() => import('./Metrics.tsx'));
+const PowerPage = lazy(() => import('./Power.tsx'));
 
 export default function MonitorPage() {
   const params = useParams();
@@ -22,15 +25,17 @@ export default function MonitorPage() {
   const tab = sub || 'monitors';
   return (
     <div className="page">
-      <div className="page-head"><div className="grow"><div className="label">Monitor</div><h1>{tab === 'metrics' ? 'Metrics' : tab === 'status-pages' ? 'Status pages' : 'Uptime'}</h1></div></div>
+      <div className="page-head"><div className="grow"><div className="label">Monitor</div><h1>{tab === 'metrics' ? 'Metrics' : tab === 'ups' ? 'UPS' : tab === 'status-pages' ? 'Status pages' : 'Uptime'}</h1></div></div>
       <div className="tabs">
         <NavLink to="/monitor" end className={tab === 'monitors' ? 'active' : ''}><Activity />Uptime</NavLink>
         <NavLink to="/monitor/metrics" className={tab === 'metrics' ? 'active' : ''}><Gauge />Metrics</NavLink>
+        <NavLink to="/monitor/ups" className={tab === 'ups' ? 'active' : ''}><PlugZap />UPS</NavLink>
         <NavLink to="/monitor/status-pages" className={tab === 'status-pages' ? 'active' : ''}><Globe />Status pages</NavLink>
       </div>
       <div key={tab} className="fade-in">
         {tab === 'monitors' && <Monitors />}
         {tab === 'metrics' && <Suspense fallback={<Skeleton lines={8} />}><Metrics /></Suspense>}
+        {tab === 'ups' && <Suspense fallback={<Skeleton lines={6} />}><PowerPage /></Suspense>}
         {tab === 'status-pages' && <StatusPages />}
       </div>
     </div>
@@ -46,6 +51,8 @@ function Monitors() {
   const dialog = useDialog();
   const [edit, setEdit] = useState<Partial<Monitor> | null>(null);
   const [importing, setImporting] = useState(false);
+  const [work, setWork] = useState<number[] | null>(null);
+  const [tool, setTool] = useState<string | null>(null);
   const groups = useMemo(() => {
     const m = new Map<string, Monitor[]>();
     for (const x of data ?? []) m.set(x.group ?? '', [...(m.get(x.group ?? '') ?? []), x]);
@@ -62,7 +69,10 @@ function Monitors() {
           <div className="stat"><b style={down ? { color: 'var(--danger)' } : undefined}>{data ? down : '-'}</b><span>down</span></div>
           <div className="stat"><b>{data ? data.length : '-'}</b><span>monitors</span></div>
         </div>
-        {can('operator') && <><button className="btn" onClick={() => setImporting(true)}><Download />From dashboard</button><button className="btn primary" onClick={() => setEdit({})}><Plus />New monitor</button></>}
+        {can('operator') && <><button className="btn" onClick={() => setWork([])}><Wrench />Maintenance</button><Menu trigger={(t) => <button className="btn" onClick={t}><Download />Import from</button>}>
+          <button onClick={() => setImporting(true)}><LayoutGrid />Dashboard</button>
+          {can('admin') && TOOLS.filter((x) => x.gives === 'monitors').map((x) => <button key={x.name} onClick={() => setTool(x.name)}><FileUp />{x.name}</button>)}
+        </Menu><button className="btn primary" onClick={() => setEdit({})}><Plus />New monitor</button></>}
       </div>
       {!data ? <div className="card card-body"><Skeleton lines={6} /></div> : data.length === 0 ? (
         <div className="card"><Empty icon={<Activity />}>No monitors yet. Watch websites, ports, hosts, DNS, certificates, containers or cron jobs, and get notified when something goes down.</Empty></div>
@@ -74,7 +84,7 @@ function Monitors() {
               <div key={m.id} className="mon-row" onClick={() => nav(`/monitor/${m.id}`)}>
                 <Dot state={statusDot(m.status)} title={statusText(m.status)} />
                 <div style={{ minWidth: 0 }}>
-                  <b className="ellipsis" style={{ display: 'block', fontWeight: 500 }}>{m.name}</b>
+                  <b className="ellipsis" style={{ display: 'block', fontWeight: 500 }}>{m.name}{m.maintenance && <span className="pill" style={{ marginLeft: 8 }}>maintenance</span>}</b>
                   <span className="dim mono ellipsis" style={{ display: 'block', fontSize: 11 }}>{m.type === 'push' ? 'push heartbeat' : m.type === 'server' ? 'Trinity server' : m.target}</span>
                 </div>
                 <Beats list={m.recent} />
@@ -87,6 +97,7 @@ function Monitors() {
                       <div className="hint label">{m.lastCheck ? `checked ${ago(m.lastCheck)}` : 'not checked yet'}</div>
                       <button onClick={() => setEdit(m)}><Pencil />Edit</button>
                       <button onClick={async () => { await api.post(`/api/monitors/${m.id}/toggle`); reload(); }}>{m.enabled ? <><Pause />Pause</> : <><Play />Resume</>}</button>
+                      <button onClick={() => setWork([m.id])}><Wrench />Maintenance…</button>
                       <div className="sep" />
                       <button onClick={async () => {
                         if (!(await dialog.confirm(`Delete ${m.name}?`, 'Its history is deleted too.', { confirm: 'Delete', danger: true }))) return;
@@ -101,6 +112,8 @@ function Monitors() {
         </section>
       ))}
       {edit && <MonitorEditor monitor={edit} onClose={() => setEdit(null)} onSaved={(m) => { setEdit(null); reload(); toast.ok(`${m.name} saved`); if (m.type === 'push' && !edit.id) setEdit(m); }} />}
+      {tool && <ImportTools only={tool} onClose={() => setTool(null)} onDone={() => { reload(); }} />}
+      {work && <MaintenanceDialog monitors={work} onClose={() => { setWork(null); reload(); }} />}
       {importing && <ImportFromDashboard existing={data ?? []} onClose={() => setImporting(false)} onDone={() => { setImporting(false); reload(); }} />}
     </>
   );

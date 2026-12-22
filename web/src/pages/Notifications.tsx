@@ -8,6 +8,7 @@ import { useAuth } from '../auth.tsx';
 import { Dot, Empty, Skeleton } from '../ui/Bits.tsx';
 import { ago, dateTime } from '../format.ts';
 import type { Stack } from '../types.ts';
+import { tr } from '../i18n.ts';
 
 interface Note { id: number; ts: number; event: string; level: 'info' | 'success' | 'warning' | 'error'; title: string; body: string | null; link: string | null }
 const DOT = { info: 'stopped', success: 'running', warning: 'partial', error: 'error' } as const;
@@ -60,11 +61,11 @@ export default function Notifications() {
             <button key={n.id} className={`note-row${n.id > seen ? ' unread' : ''}`} onClick={() => n.link && nav(n.link)} style={{ cursor: n.link ? 'pointer' : 'default' }}>
               <Dot state={DOT[n.level]} />
               <span className="grow" style={{ minWidth: 0 }}>
-                <b>{n.title}</b>
-                {n.body && <span className="note-body">{n.body}</span>}
+                <b>{tr(n.title)}</b>
+                {n.body && <span className="note-body">{tr(n.body)}</span>}
               </span>
               <span className="dim" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }} title={dateTime(n.ts)}>{ago(n.ts)}</span>
-              <span className="pill hide-sm">{n.event}</span>
+              <span className="pill hide-sm">{tr(n.event)}</span>
             </button>
           ))}
         </div>

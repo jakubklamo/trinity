@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { THEMES, currentTheme, setTheme, type ThemeId } from '../../theme.ts';
 import { Mark } from '../../ui/Logo.tsx';
 import { Switch } from '../../ui/Bits.tsx';
+import LangPicker from '../../ui/LangPicker.tsx';
 import { usePrefs } from '../../prefs.ts';
 
 export default function Appearance() {
@@ -28,6 +29,10 @@ export default function Appearance() {
             </div>
           </button>
         ))}
+      </div>
+      <div className="card card-body row" style={{ gap: 12 }}>
+        <div className="grow"><b style={{ fontWeight: 500 }}>Language</b><div className="dim" style={{ fontSize: 12 }}>For this browser. Messages sent to your channels stay in English.</div></div>
+        <LangPicker />
       </div>
       <div className="card card-body row" style={{ gap: 12 }}>
         <div className="grow"><b style={{ fontWeight: 500 }}>Response times on tiles</b><div className="dim" style={{ fontSize: 12 }}>How fast each app and integration answered, in milliseconds. Synced to your account.</div></div>

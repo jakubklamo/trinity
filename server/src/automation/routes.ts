@@ -16,14 +16,15 @@ const action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('scan') }),
   z.object({ type: z.literal('check-updates') }),
   z.object({ type: z.literal('backup'), stacks: z.union([z.literal('all'), z.array(z.string()).min(1)]), repo: z.number(), stop: z.boolean().default(true), keep: z.object({ daily: z.number(), weekly: z.number(), monthly: z.number() }) }),
+  z.object({ type: z.literal('verify'), repo: z.number(), full: z.boolean().default(false) }),
   z.object({ type: z.literal('exec'), container: z.string().min(1).max(200), command: z.string().min(1).max(2000) }),
 ]);
-const body = z.object({ name: z.string().min(1).max(80), cron: z.string().min(1).max(100), action, enabled: z.boolean().default(true) });
+const body = z.object({ name: z.string().min(1).max(80), cron: z.string().min(1).max(100), action, enabled: z.boolean().default(true), catchUp: z.boolean().optional() });
 
 const toApi = (r: ScheduleRow) => {
   let next: number | null = null;
   try { next = r.enabled ? nextRuns(r.cron, 1)[0] : null; } catch { /* invalid */ }
-  return { id: r.id, name: r.name, cron: r.cron, action: JSON.parse(r.action), enabled: !!r.enabled, lastRun: r.last_run, lastStatus: r.last_status, createdBy: r.created_by, next };
+  return { id: r.id, name: r.name, cron: r.cron, action: JSON.parse(r.action), enabled: !!r.enabled, catchUp: !!r.catch_up, lastRun: r.last_run, lastStatus: r.last_status, createdBy: r.created_by, next };
 };
 const load = (id: number) => (db.prepare('SELECT * FROM schedules WHERE id = ?').get(id) as ScheduleRow | undefined) ?? fail(404, 'Schedule not found');
 
@@ -44,7 +45,7 @@ export default async function automationRoutes(app: FastifyInstance) {
   app.post('/api/schedules', operator, async (req) => {
     const b = parse(body, req.body);
     check(req, b);
-    const r = db.prepare('INSERT INTO schedules (name, cron, action, enabled, created_by, created_at) VALUES (?,?,?,?,?,?)').run(b.name, b.cron, JSON.stringify(b.action), b.enabled ? 1 : 0, req.user!.username, Date.now());
+    const r = db.prepare('INSERT INTO schedules (name, cron, action, enabled, catch_up, created_by, created_at) VALUES (?,?,?,?,?,?,?)').run(b.name, b.cron, JSON.stringify(b.action), b.enabled ? 1 : 0, (b.catchUp ?? b.action.type === 'backup') ? 1 : 0, req.user!.username, Date.now());
     audit({ userId: req.user!.id, username: req.user!.username, action: 'schedule.create', target: b.name, detail: b.action, ip: req.ip });
     return toApi(load(Number(r.lastInsertRowid)));
   });
@@ -54,7 +55,7 @@ export default async function automationRoutes(app: FastifyInstance) {
     const b = parse(body, req.body);
     check(req, b);
     if (JSON.parse(old.action).type === 'exec' && req.user!.role !== 'admin') fail(403, 'Only admins can change command schedules');
-    db.prepare('UPDATE schedules SET name = ?, cron = ?, action = ?, enabled = ? WHERE id = ?').run(b.name, b.cron, JSON.stringify(b.action), b.enabled ? 1 : 0, old.id);
+    db.prepare('UPDATE schedules SET name = ?, cron = ?, action = ?, enabled = ?, catch_up = ? WHERE id = ?').run(b.name, b.cron, JSON.stringify(b.action), b.enabled ? 1 : 0, (b.catchUp ?? !!old.catch_up) ? 1 : 0, old.id);
     forgetSchedule(old.id);
     audit({ userId: req.user!.id, username: req.user!.username, action: 'schedule.update', target: b.name, ip: req.ip });
     return toApi(load(old.id));

@@ -13,8 +13,9 @@ type Action =
   | { type: 'stack'; stack: string; action: 'start' | 'stop' | 'restart' | 'recreate' | 'pull' }
   | { type: 'prune' } | { type: 'check-updates' } | { type: 'scan' }
   | { type: 'backup'; stacks: string[] | 'all'; repo: number; stop: boolean; keep: { daily: number; weekly: number; monthly: number } }
+  | { type: 'verify'; repo: number; full: boolean }
   | { type: 'exec'; container: string; command: string };
-interface Schedule { id: number; name: string; cron: string; action: Action; enabled: boolean; lastRun: number | null; lastStatus: string | null; next: number | null; createdBy: string | null }
+interface Schedule { id: number; name: string; cron: string; action: Action; enabled: boolean; catchUp?: boolean; lastRun: number | null; lastStatus: string | null; next: number | null; createdBy: string | null }
 
 const PRESETS = [
   { label: 'Every night at 4:00', cron: '0 4 * * *' },
@@ -40,6 +41,7 @@ export function describeAction(a: Action) {
     case 'check-updates': return 'Check registries for image updates';
     case 'scan': return 'Scan images in use for vulnerabilities';
     case 'backup': return `Back up ${a.stacks === 'all' ? 'all stacks' : a.stacks.join(', ')}`;
+    case 'verify': return a.full ? 'Read the newest backup of every stack back' : 'Check the backup repository';
     case 'exec': return `Run in ${a.container}: ${a.command}`;
   }
 }
@@ -92,7 +94,7 @@ function Editor({ schedule, onClose, onSaved }: { schedule: Partial<Schedule>; o
   const [preview, setPreview] = useState<number[] | string>([]);
   const a = s.action!;
   const setA = (p: Partial<Action>) => setS({ ...s, action: { ...a, ...p } as Action });
-  const names = (stacks?.stacks ?? []).filter((x) => x.composeFile && !x.self).map((x) => x.name);
+  const names = (stacks?.stacks ?? []).filter((x) => x.composeFile && (!x.self || a.type === 'backup')).map((x) => x.name);
   useEffect(() => {
     const t = setTimeout(() => { api.post<{ runs: number[] }>('/api/schedules/preview', { cron: s.cron }).then((r) => setPreview(r.runs)).catch((e) => setPreview((e as Error).message)); }, 300);
     return () => clearTimeout(t);
@@ -103,12 +105,12 @@ function Editor({ schedule, onClose, onSaved }: { schedule: Partial<Schedule>; o
     </div>
   );
   const types: { id: Action['type']; label: string; owner?: boolean }[] = [
-    { id: 'update', label: 'Update stacks' }, { id: 'backup', label: 'Back up stacks' }, { id: 'stack', label: 'Stack action' },
+    { id: 'update', label: 'Update stacks' }, { id: 'backup', label: 'Back up stacks' }, { id: 'verify', label: 'Test backups' }, { id: 'stack', label: 'Stack action' },
     { id: 'check-updates', label: 'Check for updates' }, { id: 'prune', label: 'Prune images' }, { id: 'scan', label: 'Security scan' }, { id: 'exec', label: 'Run command', owner: true },
   ];
   const defaults: Record<Action['type'], Action> = {
     update: { type: 'update', stacks: 'with-updates', rollback: true }, backup: { type: 'backup', stacks: [], repo: repos?.[0]?.id ?? 0, stop: true, keep: { daily: 7, weekly: 4, monthly: 6 } },
-    stack: { type: 'stack', stack: names[0] ?? '', action: 'restart' }, 'check-updates': { type: 'check-updates' }, prune: { type: 'prune' }, scan: { type: 'scan' }, exec: { type: 'exec', container: '', command: '' },
+    stack: { type: 'stack', stack: names[0] ?? '', action: 'restart' }, 'check-updates': { type: 'check-updates' }, prune: { type: 'prune' }, verify: { type: 'verify', repo: repos?.[0]?.id ?? 0, full: true }, scan: { type: 'scan' }, exec: { type: 'exec', container: '', command: '' },
   };
   return (
     <Modal wide title={s.id ? 'Edit schedule' : 'New schedule'} onClose={onClose}
@@ -144,6 +146,13 @@ function Editor({ schedule, onClose, onSaved }: { schedule: Partial<Schedule>; o
           <label key={k} className="field"><span>Keep {k}</span><input className="input" type="number" min={0} value={a.keep[k]} onChange={(e) => setA({ keep: { ...a.keep, [k]: Number(e.target.value) } })} /></label>
         ))}</div>
       </>}
+      {a.type === 'verify' && <>
+        {!repos?.length ? <div className="note-box">Add a backup repository in Backups first.</div> : (
+          <label className="field"><span>Repository</span><select className="input" value={a.repo} onChange={(e) => setA({ repo: Number(e.target.value) })}>{repos.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        )}
+        <Switch on={a.full} onChange={(v) => setA({ full: v })} label="Read the newest backup of every stack completely, like a restore that writes nowhere" />
+        <small className="dim">Without it only the repository and a random 5 % of its data are checked, which is quicker and cheaper with online storage.</small>
+      </>}
       {a.type === 'stack' && (
         <div className="grid cols-2">
           <label className="field"><span>Stack</span><select className="input" value={a.stack} onChange={(e) => setA({ stack: e.target.value })}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
@@ -162,6 +171,7 @@ function Editor({ schedule, onClose, onSaved }: { schedule: Partial<Schedule>; o
         <input className="input mono" style={{ maxWidth: 260, marginTop: 6 }} value={s.cron ?? ''} onChange={(e) => setS({ ...s, cron: e.target.value })} />
         <small style={typeof preview === 'string' ? { color: 'var(--danger)' } : undefined}>{typeof preview === 'string' ? preview : `Next: ${preview.slice(0, 3).map((t) => dateTime(t)).join(' · ')}`}</small>
         <small>minute hour day month weekday, e.g. <span className="mono">30 3 * * 1-5</span> = weekdays at 3:30. Server time zone (TZ in compose).</small>
+        <Switch on={s.catchUp ?? a.type === 'backup'} onChange={(v) => setS({ ...s, catchUp: v })} label="If Trinity was off at that time, run it when it starts" />
       </div>
     </Modal>
   );

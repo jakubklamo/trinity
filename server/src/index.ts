@@ -1,135 +1,25 @@
-import Fastify, { type FastifyServerOptions } from 'fastify';
-import cookie from '@fastify/cookie';
-import fstatic from '@fastify/static';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { config } from './config.ts';
 import { log, c } from './log.ts';
-import { db } from './db.ts';
+import { db, pruneAudit } from './db.ts';
+import { startVersionCheck } from './system/version.ts';
 import { loadTls, watchTls } from './tls.ts';
 import { ensureAdmin, printAdmin } from './auth/users.ts';
-import { pruneSessions, requireAuth } from './auth/sessions.ts';
-import authRoutes from './auth/routes.ts';
-import adminRoutes from './auth/admin.ts';
-import dockerRoutes from './docker/routes.ts';
-import terminalRoutes from './docker/terminal.ts';
-import websocket from '@fastify/websocket';
-import dashboardRoutes, { seedBoards } from './dashboard/routes.ts';
-import systemRoutes from './system/routes.ts';
-import notifyRoutes from './notify/routes.ts';
-import integrationRoutes from './integrations/routes.ts';
-import monitorRoutes from './monitor/routes.ts';
-import metricsRoutes from './metrics/routes.ts';
-import automationRoutes from './automation/routes.ts';
-import backupRoutes from './backup/routes.ts';
-import iconRoutes from './dashboard/icons.ts';
-import resourceRoutes from './docker/resources.ts';
-import hostRoutes from './hosts/routes.ts';
-import templateRoutes from './docker/templates.ts';
-import scanRoutes from './docker/scan.ts';
-import domainRoutes from './docker/domains.ts';
-import dnsRoutes from './docker/dns.ts';
-import logRoutes, { startLogWatch } from './docker/logwatch.ts';
-import changelogRoutes from './docker/changelog.ts';
-import limitRoutes from './docker/limits.ts';
-import wolRoutes from './system/wol.ts';
-import oidcRoutes from './auth/oidc.ts';
-import configRoutes from './system/configio.ts';
-import weatherRoutes from './system/weather.ts';
-import { maybeProxy } from './hosts/proxy.ts';
+import { pruneSessions } from './auth/sessions.ts';
+import { seedBoards } from './dashboard/routes.ts';
+import { startLogWatch } from './docker/logwatch.ts';
 import { startScheduler } from './automation/runner.ts';
 import { startMetrics } from './metrics/collector.ts';
 import { startMonitors } from './monitor/runner.ts';
 import { notify } from './notify/notify.ts';
+import { startDigest } from './notify/digest.ts';
+import { startUps } from './system/ups.ts';
 import { onJobFailed } from './jobs.ts';
 import { detectSelf, checkStacksMount } from './docker/self.ts';
 import { watchContainers } from './docker/watch.ts';
 import { scheduleUpdateChecks } from './docker/updates.ts';
-import { bus, watchDockerEvents, docker } from './docker/client.ts';
+import { watchDockerEvents, docker } from './docker/client.ts';
 import { listStacks } from './docker/stacks.ts';
-
-const CSP = [
-  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https: http:",
-  "font-src 'self' data:", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'",
-].join('; ');
-
-async function build(opts: { https?: { key: Buffer; cert: Buffer } } = {}) {
-  const app = Fastify({ ...opts, trustProxy: config.trustProxy, logger: false, bodyLimit: 4 * 1024 * 1024 } as FastifyServerOptions);
-  await app.register(cookie);
-  await app.register(websocket);
-
-  app.addHook('onRequest', async (req, reply) => {
-    reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'same-origin').header('x-frame-options', 'DENY');
-    // CSRF: state changing API calls must carry a header a cross-site form cannot set
-    // bearer tokens (agents) are not sent by browsers on their own, so they need no CSRF header
-    if (req.url.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers['x-trinity'] !== '1' && !req.headers.authorization?.startsWith('Bearer ')) {
-      reply.code(403).send({ error: 'Missing request header', code: 'CSRF' });
-    }
-    // Docker requests for another server go to its Trinity agent
-    if (!reply.sent) return maybeProxy(req, reply);
-  });
-
-  app.setErrorHandler((err: Error & { statusCode?: number; code?: string; validation?: unknown }, req, reply) => {
-    const status = err.statusCode ?? 500;
-    if (status >= 500) log.error(req.method, req.url, err);
-    const message = status >= 500 && !(err as { json?: unknown }).json ? (err.message || 'Internal error') : err.message;
-    reply.code(status).send({ error: message, code: err.code });
-  });
-
-  await app.register(authRoutes);
-  await app.register(adminRoutes);
-  await app.register(dockerRoutes);
-  await app.register(terminalRoutes);
-  await app.register(dashboardRoutes);
-  await app.register(systemRoutes);
-  await app.register(notifyRoutes);
-  await app.register(integrationRoutes);
-  await app.register(monitorRoutes);
-  await app.register(metricsRoutes);
-  await app.register(automationRoutes);
-  await app.register(backupRoutes);
-  await app.register(iconRoutes);
-  await app.register(resourceRoutes);
-  await app.register(hostRoutes);
-  await app.register(templateRoutes);
-  await app.register(scanRoutes);
-  await app.register(domainRoutes);
-  await app.register(dnsRoutes);
-  await app.register(logRoutes);
-  await app.register(changelogRoutes);
-  await app.register(limitRoutes);
-  await app.register(wolRoutes);
-  await app.register(oidcRoutes);
-  await app.register(configRoutes);
-  await app.register(weatherRoutes);
-
-  // Live updates (docker events, stack changes) over Server-Sent Events
-  app.get('/api/events', { preHandler: requireAuth() }, async (req, reply) => {
-    reply.hijack();
-    const res = reply.raw;
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-    res.write('retry: 3000\n\n');
-    const send = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
-    const beat = setInterval(() => res.write(': ping\n\n'), 25_000);
-    bus.on('event', send);
-    req.raw.on('close', () => { clearInterval(beat); bus.off('event', send); });
-  });
-
-  if (existsSync(config.webDir)) {
-    await app.register(fstatic, {
-      root: config.webDir, wildcard: true,
-      setHeaders: (res, path) => {
-        res.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
-        if (path.endsWith('.html')) res.header('content-security-policy', CSP);
-      },
-    });
-  }
-  app.setNotFoundHandler((req, reply) => {
-    if (/^\/(api|assets)\//.test(req.url) || !existsSync(join(config.webDir, 'index.html'))) return reply.code(404).send({ error: 'Not found' });
-    reply.header('cache-control', 'no-cache').header('content-security-policy', CSP).sendFile('index.html');
-  });
-  return app;
-}
+import { build } from './app.ts';
 
 async function main() {
   log.logo(config.version);
@@ -190,7 +80,12 @@ async function main() {
   startMonitors();
   startMetrics();
   startScheduler();
+  startVersionCheck();
+  startDigest();
+  startUps();
   setInterval(pruneSessions, 3_600_000).unref();
+  pruneAudit();
+  setInterval(() => pruneAudit(), 86_400_000).unref();
   onJobFailed((j) => notify('tasks', { title: `Task failed: ${j.title}`, body: `Started by ${j.username ?? 'system'}. Open Trinity to see the output.`, link: j.stack ? `/docker/stacks/${j.stack}` : '/docker' }));
   const stop = async () => {
     log.info('Shutting down');

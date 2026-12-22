@@ -750,5 +750,654 @@ export const CATALOG: Template[] = [
    "It then shows up in Docker as the stack \"mailcow-dockerized\". Update it with mailcow's own ./update.sh rather than the update button.",
    "Needs ports 25, 80, 443, 465, 587, 993 and 995, and DNS records (MX, SPF, DKIM, DMARC): see docs.mailcow.email."
   ]
+ },
+ {
+  "id": "emby",
+  "name": "Emby",
+  "category": "Media",
+  "icon": "emby",
+  "description": "Media server for movies, shows, music and live TV.",
+  "compose": "services:\n  emby:\n    image: lscr.io/linuxserver/emby:latest\n    container_name: emby\n    restart: unless-stopped\n    ports:\n      - \"${EMBY_PORT:-8097}:8096\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./config:/config\n      - ${MEDIA_DIR:-/srv/media}:/media\n"
+ },
+ {
+  "id": "seerr",
+  "name": "Seerr",
+  "category": "Media",
+  "icon": "seerr",
+  "description": "Requests for Jellyfin, Plex and Emby. The successor of Overseerr and Jellyseerr.",
+  "compose": "services:\n  seerr:\n    image: ghcr.io/seerr-team/seerr:latest\n    container_name: seerr\n    restart: unless-stopped\n    ports:\n      - \"${SEERR_PORT:-5056}:5055\"\n    init: true\n    environment:\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - seerr-config:/app/config\n\nvolumes:\n  seerr-config:\n",
+  "note": "Coming from Jellyseerr or Overseerr: copy its config folder into the volume, Seerr takes the data over."
+ },
+ {
+  "id": "maintainerr",
+  "name": "Maintainerr",
+  "category": "Media",
+  "icon": "maintainerr",
+  "description": "Cleans up a media library by rules: old, unwatched, too large.",
+  "compose": "services:\n  maintainerr:\n    image: ghcr.io/maintainerr/maintainerr:latest\n    container_name: maintainerr\n    restart: unless-stopped\n    ports:\n      - \"${MAINTAINERR_PORT:-6246}:6246\"\n    environment:\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - maintainerr-data:/opt/data\n\nvolumes:\n  maintainerr-data:\n"
+ },
+ {
+  "id": "wizarr",
+  "name": "Wizarr",
+  "category": "Media",
+  "icon": "wizarr",
+  "description": "Invitations for Plex, Jellyfin and Emby: a link, and the guest is set up.",
+  "compose": "services:\n  wizarr:\n    image: ghcr.io/wizarrrr/wizarr:latest\n    container_name: wizarr\n    restart: unless-stopped\n    ports:\n      - \"${WIZARR_PORT:-5690}:5690\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./database:/data/database\n      - ./wizard:/data/wizard_steps\n"
+ },
+ {
+  "id": "jellystat",
+  "name": "Jellystat",
+  "category": "Media",
+  "icon": "jellystat",
+  "description": "Statistics for Jellyfin: who watched what, when and for how long.",
+  "compose": "services:\n  jellystat:\n    image: cyfershepard/jellystat:latest\n    container_name: jellystat\n    restart: unless-stopped\n    ports:\n      - \"${JELLYSTAT_PORT:-3021}:3000\"\n    environment:\n      POSTGRES_USER: jellystat\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n      POSTGRES_IP: jellystat-db\n      POSTGRES_PORT: 5432\n      JWT_SECRET: ${JWT_SECRET}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./backup:/app/backend/backup-data\n    depends_on:\n      jellystat-db:\n        condition: service_healthy\n\n  jellystat-db:\n    image: postgres:17-alpine\n    container_name: jellystat-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: jellystat\n      POSTGRES_USER: jellystat\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U jellystat -d jellystat\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Needs a Jellyfin API key: Dashboard, API Keys."
+ },
+ {
+  "id": "tdarr",
+  "name": "Tdarr",
+  "category": "Media",
+  "icon": "tdarr",
+  "description": "Converts a media library to smaller formats, with rules and a queue.",
+  "compose": "services:\n  tdarr:\n    image: ghcr.io/haveagitgat/tdarr:latest\n    container_name: tdarr\n    restart: unless-stopped\n    ports:\n      - \"${TDARR_PORT:-8265}:8265\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n      serverIP: 0.0.0.0\n      serverPort: 8266\n      webUIPort: 8265\n      internalNode: \"true\"\n      inContainer: \"true\"\n      nodeName: InternalNode\n    volumes:\n      - ./server:/app/server\n      - ./configs:/app/configs\n      - ./logs:/app/logs\n      - ${MEDIA_DIR:-/srv/media}:/media\n      - ${CACHE_DIR:-./cache}:/temp\n",
+  "note": "It rewrites files in the media folder. Try it on a copy first. For hardware encoding pass /dev/dri or the GPU to the container."
+ },
+ {
+  "id": "autobrr",
+  "name": "autobrr",
+  "category": "Media",
+  "icon": "autobrr",
+  "description": "Watches indexers and sends new releases to your download client within seconds.",
+  "compose": "services:\n  autobrr:\n    image: ghcr.io/autobrr/autobrr:latest\n    container_name: autobrr\n    restart: unless-stopped\n    ports:\n      - \"${AUTOBRR_PORT:-7474}:7474\"\n    environment:\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./config:/config\n"
+ },
+ {
+  "id": "slskd",
+  "name": "slskd",
+  "category": "Media",
+  "icon": "slskd",
+  "description": "Soulseek client with a web interface, for finding rare music.",
+  "compose": "services:\n  slskd:\n    image: slskd/slskd:latest\n    container_name: slskd\n    restart: unless-stopped\n    ports:\n      - \"${SLSKD_PORT:-5030}:5030\"\n      - \"50300:50300\"\n    environment:\n      SLSKD_REMOTE_CONFIGURATION: \"true\"\n      SLSKD_SHARED_DIR: /music\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./app:/app\n      - ${MUSIC_DIR:-/srv/media/music}:/music:ro\n",
+  "note": "Sign in as slskd / slskd and change it in the options. Forward port 50300 on your router."
+ },
+ {
+  "id": "calibre-web-automated",
+  "name": "Calibre-Web Automated",
+  "category": "Media",
+  "icon": "calibre-web",
+  "description": "Calibre-Web that also imports, converts and tidies up books put into a folder.",
+  "compose": "services:\n  calibre-web-automated:\n    image: crocodilestick/calibre-web-automated:latest\n    container_name: calibre-web-automated\n    restart: unless-stopped\n    ports:\n      - \"${CWA_PORT:-8098}:8083\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./config:/config\n      - ${INGEST_DIR:-./ingest}:/cwa-book-ingest\n      - ${BOOKS_DIR:-./library}:/calibre-library\n",
+  "note": "Sign in as admin / admin123 and change the password. Files in the ingest folder are deleted after they were imported."
+ },
+ {
+  "id": "romm",
+  "name": "RomM",
+  "category": "Games",
+  "icon": "romm",
+  "description": "Library for your game ROMs, with covers and playing in the browser.",
+  "compose": "services:\n  romm:\n    image: rommapp/romm:latest\n    container_name: romm\n    restart: unless-stopped\n    ports:\n      - \"${ROMM_PORT:-8099}:8080\"\n    environment:\n      DB_HOST: romm-db\n      DB_NAME: romm\n      DB_USER: romm\n      DB_PASSWD: ${DB_PASSWORD}\n      ROMM_AUTH_SECRET_KEY: ${AUTH_SECRET_KEY}\n    volumes:\n      - ./resources:/romm/resources\n      - ./redis:/redis-data\n      - ./assets:/romm/assets\n      - ./config:/romm/config\n      - ${ROMS_DIR:-/srv/media/roms}:/romm/library\n    depends_on:\n      romm-db:\n        condition: service_healthy\n\n  romm-db:\n    image: mariadb:11\n    container_name: romm-db\n    restart: unless-stopped\n    environment:\n      MARIADB_RANDOM_ROOT_PASSWORD: \"yes\"\n      MARIADB_DATABASE: romm\n      MARIADB_USER: romm\n      MARIADB_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/mysql\n    healthcheck:\n      test: [\"CMD\", \"healthcheck.sh\", \"--connect\", \"--innodb_initialized\"]\n      start_period: 30s\n      interval: 10s\n      timeout: 5s\n      retries: 10\n"
+ },
+ {
+  "id": "music-assistant",
+  "name": "Music Assistant",
+  "category": "Media",
+  "icon": "music-assistant",
+  "description": "Plays music from streaming services and your own files on any speaker in the house.",
+  "compose": "services:\n  music-assistant:\n    image: ghcr.io/music-assistant/server:latest\n    container_name: music-assistant\n    restart: unless-stopped\n    network_mode: host\n    volumes:\n      - ./data:/data\n      - ${MUSIC_DIR:-/srv/media/music}:/media:ro\n",
+  "note": "Opens on port 8095. Uses host networking to find the speakers."
+ },
+ {
+  "id": "trilium",
+  "name": "Trilium Notes",
+  "category": "Docs",
+  "icon": "trilium",
+  "description": "Notes in a tree, with links, code and encryption. For large personal knowledge bases.",
+  "compose": "services:\n  trilium:\n    image: triliumnext/trilium:latest\n    container_name: trilium\n    restart: unless-stopped\n    ports:\n      - \"${TRILIUM_PORT:-8101}:8080\"\n    volumes:\n      - ./data:/home/node/trilium-data\n"
+ },
+ {
+  "id": "karakeep",
+  "name": "Karakeep",
+  "category": "Docs",
+  "icon": "karakeep",
+  "description": "Bookmarks, notes and pictures, tagged by AI and searchable. Formerly Hoarder.",
+  "compose": "services:\n  karakeep:\n    image: ghcr.io/karakeep-app/karakeep:release\n    container_name: karakeep\n    restart: unless-stopped\n    ports:\n      - \"${KARAKEEP_PORT:-3022}:3000\"\n    environment:\n      NEXTAUTH_URL: ${PUBLIC_URL:-http://localhost:3022}\n      NEXTAUTH_SECRET: ${AUTH_SECRET}\n      MEILI_ADDR: http://karakeep-search:7700\n      MEILI_MASTER_KEY: ${SEARCH_KEY}\n      BROWSER_WEB_URL: http://karakeep-chrome:9222\n      DATA_DIR: /data\n    volumes:\n      - ./data:/data\n    depends_on:\n      - karakeep-search\n      - karakeep-chrome\n\n  karakeep-search:\n    image: getmeili/meilisearch:v1.55.0\n    container_name: karakeep-search\n    restart: unless-stopped\n    environment:\n      MEILI_MASTER_KEY: ${SEARCH_KEY}\n      MEILI_NO_ANALYTICS: \"true\"\n    volumes:\n      - ./search:/meili_data\n\n  karakeep-chrome:\n    image: ghcr.io/karakeep-app/karakeep-chrome:release\n    container_name: karakeep-chrome\n    restart: unless-stopped\n    init: true\n    command:\n      - --disable-gpu\n      - --disable-dev-shm-usage\n      - --hide-scrollbars\n",
+  "note": "PUBLIC_URL is the address you open it at. The first account you create is the admin."
+ },
+ {
+  "id": "linkwarden",
+  "name": "Linkwarden",
+  "category": "Docs",
+  "icon": "linkwarden",
+  "description": "Bookmarks for teams that keep a copy of every page.",
+  "compose": "services:\n  linkwarden:\n    image: ghcr.io/linkwarden/linkwarden:latest\n    container_name: linkwarden\n    restart: unless-stopped\n    ports:\n      - \"${LINKWARDEN_PORT:-3023}:3000\"\n    environment:\n      DATABASE_URL: postgresql://linkwarden:${DB_PASSWORD}@linkwarden-db:5432/linkwarden\n      NEXTAUTH_SECRET: ${AUTH_SECRET}\n      NEXTAUTH_URL: ${PUBLIC_URL:-http://localhost:3023}/api/v1/auth\n    volumes:\n      - ./data:/data/data\n    depends_on:\n      linkwarden-db:\n        condition: service_healthy\n\n  linkwarden-db:\n    image: postgres:16-alpine\n    container_name: linkwarden-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: linkwarden\n      POSTGRES_USER: linkwarden\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U linkwarden -d linkwarden\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "PUBLIC_URL is the address you open it at, without a slash at the end."
+ },
+ {
+  "id": "wallabag",
+  "name": "wallabag",
+  "category": "Docs",
+  "icon": "wallabag",
+  "description": "Save articles and read them later without the clutter.",
+  "compose": "services:\n  wallabag:\n    image: wallabag/wallabag:latest\n    container_name: wallabag\n    restart: unless-stopped\n    ports:\n      - \"${WALLABAG_PORT:-8102}:80\"\n    environment:\n      SYMFONY__ENV__DOMAIN_NAME: ${PUBLIC_URL:-http://localhost:8102}\n    volumes:\n      - ./data:/var/www/wallabag/data\n      - ./images:/var/www/wallabag/web/assets/images\n",
+  "note": "PUBLIC_URL is the address you open it at. Sign in as wallabag / wallabag and change the password."
+ },
+ {
+  "id": "planka",
+  "name": "Planka",
+  "category": "Docs",
+  "icon": "planka",
+  "description": "Kanban boards for projects, in the style of Trello.",
+  "compose": "services:\n  planka:\n    image: ghcr.io/plankanban/planka:latest\n    container_name: planka\n    restart: unless-stopped\n    ports:\n      - \"${PLANKA_PORT:-3024}:1337\"\n    environment:\n      BASE_URL: ${PUBLIC_URL:-http://localhost:3024}\n      DATABASE_URL: postgresql://planka:${DB_PASSWORD}@planka-db:5432/planka\n      SECRET_KEY: ${SECRET_KEY}\n      DEFAULT_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}\n      DEFAULT_ADMIN_PASSWORD: ${ADMIN_PASSWORD}\n      DEFAULT_ADMIN_NAME: Admin\n      DEFAULT_ADMIN_USERNAME: admin\n    volumes:\n      - planka-data:/app/data\n    depends_on:\n      planka-db:\n        condition: service_healthy\n\n  planka-db:\n    image: postgres:16-alpine\n    container_name: planka-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: planka\n      POSTGRES_USER: planka\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U planka -d planka\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n\nvolumes:\n  planka-data:\n",
+  "note": "PUBLIC_URL must be the address you open it at. Sign in as admin with ADMIN_PASSWORD."
+ },
+ {
+  "id": "nocodb",
+  "name": "NocoDB",
+  "category": "Docs",
+  "icon": "nocodb",
+  "description": "Turns databases into smart spreadsheets. An alternative to Airtable.",
+  "compose": "services:\n  nocodb:\n    image: nocodb/nocodb:latest\n    container_name: nocodb\n    restart: unless-stopped\n    ports:\n      - \"${NOCODB_PORT:-8103}:8080\"\n    volumes:\n      - ./data:/usr/app/data\n"
+ },
+ {
+  "id": "docmost",
+  "name": "Docmost",
+  "category": "Docs",
+  "icon": "docmost",
+  "description": "Wiki for teams with editing together in real time.",
+  "compose": "services:\n  docmost:\n    image: docmost/docmost:latest\n    container_name: docmost\n    restart: unless-stopped\n    ports:\n      - \"${DOCMOST_PORT:-3025}:3000\"\n    environment:\n      APP_URL: ${PUBLIC_URL:-http://localhost:3025}\n      APP_SECRET: ${APP_SECRET}-${APP_SECRET}\n      DATABASE_URL: postgresql://docmost:${DB_PASSWORD}@docmost-db:5432/docmost\n      REDIS_URL: redis://docmost-redis:6379\n    volumes:\n      - docmost-storage:/app/data/storage\n    depends_on:\n      docmost-db:\n        condition: service_healthy\n      docmost-redis:\n        condition: service_started\n\n  docmost-redis:\n    image: redis:8-alpine\n    container_name: docmost-redis\n    restart: unless-stopped\n    command: [\"redis-server\", \"--appendonly\", \"yes\"]\n    volumes:\n      - ./redis:/data\n\n  docmost-db:\n    image: postgres:17-alpine\n    container_name: docmost-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: docmost\n      POSTGRES_USER: docmost\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U docmost -d docmost\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n\nvolumes:\n  docmost-storage:\n",
+  "note": "PUBLIC_URL is the address you open it at."
+ },
+ {
+  "id": "docuseal",
+  "name": "DocuSeal",
+  "category": "Docs",
+  "icon": "docuseal",
+  "description": "Fill in and sign PDF documents online. An alternative to DocuSign.",
+  "compose": "services:\n  docuseal:\n    image: docuseal/docuseal:latest\n    container_name: docuseal\n    restart: unless-stopped\n    ports:\n      - \"${DOCUSEAL_PORT:-3026}:3000\"\n    volumes:\n      - ./data:/data\n"
+ },
+ {
+  "id": "miniflux",
+  "name": "Miniflux",
+  "category": "Docs",
+  "icon": "miniflux",
+  "description": "Small and fast RSS reader.",
+  "compose": "services:\n  miniflux:\n    image: miniflux/miniflux:latest\n    container_name: miniflux\n    restart: unless-stopped\n    ports:\n      - \"${MINIFLUX_PORT:-8134}:8080\"\n    environment:\n      DATABASE_URL: postgres://miniflux:${DB_PASSWORD}@miniflux-db/miniflux?sslmode=disable\n      RUN_MIGRATIONS: \"1\"\n      CREATE_ADMIN: \"1\"\n      ADMIN_USERNAME: admin\n      ADMIN_PASSWORD: ${ADMIN_PASSWORD}\n    depends_on:\n      miniflux-db:\n        condition: service_healthy\n\n  miniflux-db:\n    image: postgres:17-alpine\n    container_name: miniflux-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: miniflux\n      POSTGRES_USER: miniflux\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U miniflux -d miniflux\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD."
+ },
+ {
+  "id": "kimai",
+  "name": "Kimai",
+  "category": "Home",
+  "icon": "kimai",
+  "description": "Time tracking with projects, customers and invoices.",
+  "compose": "services:\n  kimai:\n    image: kimai/kimai2:apache\n    container_name: kimai\n    restart: unless-stopped\n    ports:\n      - \"${KIMAI_PORT:-8104}:8001\"\n    environment:\n      DATABASE_URL: mysql://kimai:${DB_PASSWORD}@kimai-db/kimai?charset=utf8mb4&serverVersion=11.4.0-MariaDB\n      ADMINMAIL: ${ADMIN_EMAIL:-admin@example.com}\n      ADMINPASS: ${ADMIN_PASSWORD}\n    volumes:\n      - kimai-data:/opt/kimai/var/data\n      - kimai-plugins:/opt/kimai/var/plugins\n    depends_on:\n      kimai-db:\n        condition: service_healthy\n\n  kimai-db:\n    image: mariadb:11\n    container_name: kimai-db\n    restart: unless-stopped\n    environment:\n      MARIADB_RANDOM_ROOT_PASSWORD: \"yes\"\n      MARIADB_DATABASE: kimai\n      MARIADB_USER: kimai\n      MARIADB_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/mysql\n    healthcheck:\n      test: [\"CMD\", \"healthcheck.sh\", \"--connect\", \"--innodb_initialized\"]\n      start_period: 30s\n      interval: 10s\n      timeout: 5s\n      retries: 10\n\nvolumes:\n  kimai-data:\n  kimai-plugins:\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD (at least 8 characters)."
+ },
+ {
+  "id": "firefly",
+  "name": "Firefly III",
+  "category": "Home",
+  "icon": "firefly-iii",
+  "description": "Personal finance: accounts, budgets, bills and reports.",
+  "compose": "services:\n  firefly:\n    image: fireflyiii/core:latest\n    container_name: firefly\n    restart: unless-stopped\n    ports:\n      - \"${FIREFLY_PORT:-8105}:8080\"\n    environment:\n      APP_KEY: ${FIREFLY_KEY}-trinity\n      APP_URL: ${PUBLIC_URL:-http://localhost:8105}\n      TRUSTED_PROXIES: \"**\"\n      TZ: ${TZ:-Etc/UTC}\n      DB_CONNECTION: mysql\n      DB_HOST: firefly-db\n      DB_PORT: 3306\n      DB_DATABASE: firefly\n      DB_USERNAME: firefly\n      DB_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - firefly-upload:/var/www/html/storage/upload\n    depends_on:\n      firefly-db:\n        condition: service_healthy\n\n  firefly-db:\n    image: mariadb:11\n    container_name: firefly-db\n    restart: unless-stopped\n    environment:\n      MARIADB_RANDOM_ROOT_PASSWORD: \"yes\"\n      MARIADB_DATABASE: firefly\n      MARIADB_USER: firefly\n      MARIADB_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/mysql\n    healthcheck:\n      test: [\"CMD\", \"healthcheck.sh\", \"--connect\", \"--innodb_initialized\"]\n      start_period: 30s\n      interval: 10s\n      timeout: 5s\n      retries: 10\n\nvolumes:\n  firefly-upload:\n",
+  "note": "FIREFLY_KEY must have exactly 24 characters, as generated. Keep it: without it the data cannot be read."
+ },
+ {
+  "id": "ghostfolio",
+  "name": "Ghostfolio",
+  "category": "Home",
+  "icon": "ghostfolio",
+  "description": "Keeps track of stocks, funds and crypto in one place.",
+  "compose": "services:\n  ghostfolio:\n    image: ghostfolio/ghostfolio:latest\n    container_name: ghostfolio\n    restart: unless-stopped\n    ports:\n      - \"${GHOSTFOLIO_PORT:-3333}:3333\"\n    init: true\n    environment:\n      ACCESS_TOKEN_SALT: ${SALT_SECRET}\n      JWT_SECRET_KEY: ${JWT_SECRET}\n      DATABASE_URL: postgresql://ghostfolio:${DB_PASSWORD}@ghostfolio-db:5432/ghostfolio?connect_timeout=300&sslmode=prefer\n      REDIS_HOST: ghostfolio-redis\n      REDIS_PORT: 6379\n      REDIS_PASSWORD: ${REDIS_PASSWORD}\n    depends_on:\n      ghostfolio-db:\n        condition: service_healthy\n      ghostfolio-redis:\n        condition: service_started\n\n  ghostfolio-redis:\n    image: redis:8-alpine\n    container_name: ghostfolio-redis\n    restart: unless-stopped\n    command: [\"redis-server\", \"--requirepass\", \"${REDIS_PASSWORD}\"]\n\n  ghostfolio-db:\n    image: postgres:16-alpine\n    container_name: ghostfolio-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: ghostfolio\n      POSTGRES_USER: ghostfolio\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U ghostfolio -d ghostfolio\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n"
+ },
+ {
+  "id": "tandoor",
+  "name": "Tandoor Recipes",
+  "category": "Home",
+  "icon": "tandoor-recipes",
+  "description": "Recipes, meal plans and shopping lists for the whole family.",
+  "compose": "services:\n  tandoor:\n    image: vabene1111/recipes:latest\n    container_name: tandoor\n    restart: unless-stopped\n    ports:\n      - \"${TANDOOR_PORT:-8106}:80\"\n    environment:\n      SECRET_KEY: ${SECRET_KEY}${SECRET_KEY}\n      DB_ENGINE: django.db.backends.postgresql\n      POSTGRES_HOST: tandoor-db\n      POSTGRES_PORT: 5432\n      POSTGRES_DB: tandoor\n      POSTGRES_USER: tandoor\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - tandoor-static:/opt/recipes/staticfiles\n      - ./media:/opt/recipes/mediafiles\n    depends_on:\n      tandoor-db:\n        condition: service_healthy\n\n  tandoor-db:\n    image: postgres:16-alpine\n    container_name: tandoor-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: tandoor\n      POSTGRES_USER: tandoor\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U tandoor -d tandoor\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n\nvolumes:\n  tandoor-static:\n"
+ },
+ {
+  "id": "kitchenowl",
+  "name": "KitchenOwl",
+  "category": "Home",
+  "icon": "kitchenowl",
+  "description": "Shared shopping lists and recipes, with apps for the phone.",
+  "compose": "services:\n  kitchenowl:\n    image: tombursch/kitchenowl:latest\n    container_name: kitchenowl\n    restart: unless-stopped\n    ports:\n      - \"${KITCHENOWL_PORT:-8133}:8080\"\n    environment:\n      JWT_SECRET_KEY: ${JWT_SECRET}\n    volumes:\n      - ./data:/data\n"
+ },
+ {
+  "id": "traccar",
+  "name": "Traccar",
+  "category": "Home",
+  "icon": "traccar",
+  "description": "GPS tracking for phones, cars and trackers of more than 200 protocols.",
+  "compose": "services:\n  traccar:\n    image: traccar/traccar:latest\n    container_name: traccar\n    restart: unless-stopped\n    ports:\n      - \"${TRACCAR_PORT:-8113}:8082\"\n      - \"5055:5055\"\n    volumes:\n      - ./data:/opt/traccar/data\n      - ./logs:/opt/traccar/logs\n",
+  "note": "Phones with Traccar Client send to port 5055. Other trackers need their own port, see traccar.org/devices."
+ },
+ {
+  "id": "spoolman",
+  "name": "Spoolman",
+  "category": "Home",
+  "icon": "spoolman",
+  "description": "Keeps track of the filament spools for your 3D printer.",
+  "compose": "services:\n  spoolman:\n    image: ghcr.io/donkie/spoolman:latest\n    container_name: spoolman\n    restart: unless-stopped\n    ports:\n      - \"${SPOOLMAN_PORT:-8114}:8000\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./data:/home/app/.local/share/spoolman\n"
+ },
+ {
+  "id": "frigate",
+  "name": "Frigate",
+  "category": "Home",
+  "icon": "frigate",
+  "description": "Records cameras and recognises people, cars and animals, all on your own machine.",
+  "compose": "services:\n  frigate:\n    image: ghcr.io/blakeblackshear/frigate:stable\n    container_name: frigate\n    restart: unless-stopped\n    ports:\n      - \"${FRIGATE_PORT:-8971}:8971\"\n      - \"8554:8554\"\n      - \"8555:8555/tcp\"\n      - \"8555:8555/udp\"\n    shm_size: ${SHM_SIZE:-256mb}\n    volumes:\n      - ./config:/config\n      - ${RECORDINGS_DIR:-./storage}:/media/frigate\n      - /etc/localtime:/etc/localtime:ro\n    tmpfs:\n      - /tmp/cache:size=1g\n",
+  "note": "The admin password is in the logs of the first start; the page uses https with its own certificate. Add the cameras in the config editor. For a Coral or a GPU pass the device to the container."
+ },
+ {
+  "id": "scrypted",
+  "name": "Scrypted",
+  "category": "Home",
+  "icon": "scrypted",
+  "description": "Brings cameras of many brands to HomeKit, Google Home and Alexa.",
+  "compose": "services:\n  scrypted:\n    image: ghcr.io/koush/scrypted:latest\n    container_name: scrypted\n    restart: unless-stopped\n    network_mode: host\n    volumes:\n      - ./volume:/server/volume\n",
+  "note": "Opens on https port 10443. Uses host networking to find the cameras."
+ },
+ {
+  "id": "filebrowser",
+  "name": "File Browser",
+  "category": "Files",
+  "icon": "filebrowser",
+  "description": "Upload, share and edit the files of a folder in the browser.",
+  "compose": "services:\n  filebrowser:\n    image: filebrowser/filebrowser:latest\n    container_name: filebrowser\n    restart: unless-stopped\n    ports:\n      - \"${FILEBROWSER_PORT:-8108}:80\"\n    user: ${PUID:-1000}:${PGID:-1000}\n    volumes:\n      - ${FILES_DIR:-/srv/files}:/srv\n      - filebrowser-database:/database\n      - filebrowser-config:/config\n\nvolumes:\n  filebrowser-database:\n  filebrowser-config:\n",
+  "note": "The admin password is in the logs of the first start. The files must belong to PUID and PGID."
+ },
+ {
+  "id": "baikal",
+  "name": "Baïkal",
+  "category": "Files",
+  "icon": "baikal",
+  "description": "Calendar and contacts server (CalDAV and CardDAV) for phones and computers.",
+  "compose": "services:\n  baikal:\n    image: ckulka/baikal:nginx\n    container_name: baikal\n    restart: unless-stopped\n    ports:\n      - \"${BAIKAL_PORT:-8107}:80\"\n    volumes:\n      - ./config:/var/www/baikal/config\n      - ./data:/var/www/baikal/Specific\n"
+ },
+ {
+  "id": "convertx",
+  "name": "ConvertX",
+  "category": "Tools",
+  "icon": "convertx",
+  "description": "Converts more than 1000 file formats: pictures, video, documents, e-books.",
+  "compose": "services:\n  convertx:\n    image: ghcr.io/c4illin/convertx:latest\n    container_name: convertx\n    restart: unless-stopped\n    ports:\n      - \"${CONVERTX_PORT:-3027}:3000\"\n    environment:\n      JWT_SECRET: ${JWT_SECRET}\n      HTTP_ALLOWED: ${HTTP_ALLOWED:-true}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./data:/app/data\n",
+  "note": "Set HTTP_ALLOWED to false once it runs behind https. The first account you create is the only one until you allow more."
+ },
+ {
+  "id": "cyberchef",
+  "name": "CyberChef",
+  "category": "Tools",
+  "icon": "cyberchef",
+  "description": "Encode, decode, compress, hash and analyse data right in the browser.",
+  "compose": "services:\n  cyberchef:\n    image: ghcr.io/gchq/cyberchef:latest\n    container_name: cyberchef\n    restart: unless-stopped\n    ports:\n      - \"${CYBERCHEF_PORT:-8109}:8080\"\n"
+ },
+ {
+  "id": "webtop",
+  "name": "Webtop",
+  "category": "Tools",
+  "icon": "webtop",
+  "description": "A whole Linux desktop in the browser.",
+  "compose": "services:\n  webtop:\n    image: lscr.io/linuxserver/webtop:latest\n    container_name: webtop\n    restart: unless-stopped\n    ports:\n      - \"${WEBTOP_PORT:-3033}:3001\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n      CUSTOM_USER: ${WEBTOP_USER:-admin}\n      PASSWORD: ${WEBTOP_PASSWORD}\n    volumes:\n      - ./config:/config\n    shm_size: 1gb\n",
+  "note": "Opens over https with its own certificate. Whoever signs in has a terminal in the container."
+ },
+ {
+  "id": "authentik",
+  "name": "authentik",
+  "category": "Security",
+  "icon": "authentik",
+  "description": "One sign-in for all your apps: OIDC, SAML, LDAP and a proxy for apps without accounts.",
+  "compose": "services:\n  authentik:\n    image: ghcr.io/goauthentik/server:${AUTHENTIK_VERSION:-2026.11}\n    container_name: authentik\n    restart: unless-stopped\n    command: server\n    ports:\n      - \"${AUTHENTIK_PORT:-9000}:9000\"\n      - \"${AUTHENTIK_HTTPS_PORT:-9443}:9443\"\n    environment: &env\n      AUTHENTIK_SECRET_KEY: ${SECRET_KEY}${SECRET_KEY}\n      AUTHENTIK_POSTGRESQL__HOST: authentik-db\n      AUTHENTIK_POSTGRESQL__NAME: authentik\n      AUTHENTIK_POSTGRESQL__USER: authentik\n      AUTHENTIK_POSTGRESQL__PASSWORD: ${DB_PASSWORD}\n    shm_size: 512mb\n    volumes:\n      - ./data:/data\n      - ./templates:/templates\n    depends_on:\n      authentik-db:\n        condition: service_healthy\n\n  authentik-worker:\n    image: ghcr.io/goauthentik/server:${AUTHENTIK_VERSION:-2026.11}\n    container_name: authentik-worker\n    restart: unless-stopped\n    command: worker\n    user: root\n    environment: *env\n    shm_size: 512mb\n    volumes:\n      - ./data:/data\n      - ./certs:/certs\n      - ./templates:/templates\n    depends_on:\n      authentik-db:\n        condition: service_healthy\n\n  authentik-db:\n    image: postgres:16-alpine\n    container_name: authentik-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: authentik\n      POSTGRES_USER: authentik\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U authentik -d authentik\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Open /if/flow/initial-setup/ (with the slash at the end) to set the password of akadmin. Raise AUTHENTIK_VERSION one release at a time."
+ },
+ {
+  "id": "pocket-id",
+  "name": "Pocket ID",
+  "category": "Security",
+  "icon": "pocket-id",
+  "description": "Sign in to your apps with a passkey instead of a password (OIDC).",
+  "compose": "services:\n  pocket-id:\n    image: ghcr.io/pocket-id/pocket-id:v3\n    container_name: pocket-id\n    restart: unless-stopped\n    ports:\n      - \"${POCKET_ID_PORT:-1411}:1411\"\n    environment:\n      APP_URL: ${PUBLIC_URL:-https://id.example.com}\n      ENCRYPTION_KEY: ${ENCRYPTION_KEY}\n      TRUST_PROXY: \"true\"\n    volumes:\n      - pocket-id-data:/app/data\n\nvolumes:\n  pocket-id-data:\n",
+  "note": "Passkeys need https: put it behind a reverse proxy and set PUBLIC_URL to that address. Then open /setup."
+ },
+ {
+  "id": "lldap",
+  "name": "LLDAP",
+  "category": "Security",
+  "icon": "lldap",
+  "description": "Small LDAP server with a simple page for users and groups.",
+  "compose": "services:\n  lldap:\n    image: lldap/lldap:stable\n    container_name: lldap\n    restart: unless-stopped\n    ports:\n      - \"${LLDAP_PORT:-17170}:17170\"\n      - \"${LDAP_PORT:-3890}:3890\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n      LLDAP_JWT_SECRET: ${JWT_SECRET}\n      LLDAP_KEY_SEED: ${SEED_KEY}\n      LLDAP_LDAP_BASE_DN: ${BASE_DN:-dc=example,dc=com}\n      LLDAP_LDAP_USER_PASS: ${ADMIN_PASSWORD}\n    volumes:\n      - ./data:/data\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD."
+ },
+ {
+  "id": "keycloak",
+  "name": "Keycloak",
+  "category": "Security",
+  "icon": "keycloak",
+  "description": "Identity server for larger setups: OIDC, SAML, realms and federation.",
+  "compose": "services:\n  keycloak:\n    image: quay.io/keycloak/keycloak:latest\n    container_name: keycloak\n    restart: unless-stopped\n    ports:\n      - \"${KEYCLOAK_PORT:-8115}:8080\"\n    command: start\n    environment:\n      KC_HOSTNAME: ${PUBLIC_URL:-https://auth.example.com}\n      KC_HTTP_ENABLED: \"true\"\n      KC_PROXY_HEADERS: xforwarded\n      KC_DB: postgres\n      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak\n      KC_DB_USERNAME: keycloak\n      KC_DB_PASSWORD: ${DB_PASSWORD}\n      KC_BOOTSTRAP_ADMIN_USERNAME: admin\n      KC_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD}\n    depends_on:\n      keycloak-db:\n        condition: service_healthy\n\n  keycloak-db:\n    image: postgres:17-alpine\n    container_name: keycloak-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: keycloak\n      POSTGRES_USER: keycloak\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U keycloak -d keycloak\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Meant to run behind a reverse proxy with https. PUBLIC_URL is that address."
+ },
+ {
+  "id": "prometheus",
+  "name": "Prometheus + node exporter",
+  "category": "Monitoring",
+  "icon": "prometheus",
+  "description": "Collects metrics of this server and of anything else that offers them.",
+  "compose": "services:\n  prometheus:\n    image: prom/prometheus:latest\n    container_name: prometheus\n    restart: unless-stopped\n    ports:\n      - \"${PROMETHEUS_PORT:-9092}:9090\"\n    command:\n      - --config.file=/etc/prometheus/prometheus.yml\n      - --storage.tsdb.retention.time=${RETENTION:-30d}\n    configs:\n      - source: prometheus\n        target: /etc/prometheus/prometheus.yml\n    volumes:\n      - prometheus-data:/prometheus\n\n  node-exporter:\n    image: prom/node-exporter:latest\n    container_name: node-exporter\n    restart: unless-stopped\n    pid: host\n    command:\n      - --path.rootfs=/host\n    volumes:\n      - /:/host:ro,rslave\n\nvolumes:\n  prometheus-data:\n\nconfigs:\n  prometheus:\n    content: |\n      global:\n        scrape_interval: 30s\n      scrape_configs:\n        - job_name: prometheus\n          static_configs:\n            - targets: [\"localhost:9090\"]\n        - job_name: server\n          static_configs:\n            - targets: [\"node-exporter:9100\"]\n",
+  "note": "Add more targets under configs in the compose file. In Grafana use http://prometheus:9090 when both share a network."
+ },
+ {
+  "id": "influxdb",
+  "name": "InfluxDB",
+  "category": "Monitoring",
+  "icon": "influxdb",
+  "description": "Database for measurements over time: sensors, Home Assistant, Proxmox.",
+  "compose": "services:\n  influxdb:\n    image: influxdb:2\n    container_name: influxdb\n    restart: unless-stopped\n    ports:\n      - \"${INFLUXDB_PORT:-8116}:8086\"\n    environment:\n      DOCKER_INFLUXDB_INIT_MODE: setup\n      DOCKER_INFLUXDB_INIT_USERNAME: admin\n      DOCKER_INFLUXDB_INIT_PASSWORD: ${ADMIN_PASSWORD}\n      DOCKER_INFLUXDB_INIT_ORG: ${ORG:-home}\n      DOCKER_INFLUXDB_INIT_BUCKET: ${BUCKET:-home}\n      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${ADMIN_TOKEN}\n    volumes:\n      - ./data:/var/lib/influxdb2\n      - ./config:/etc/influxdb2\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD. Apps that write into it use ADMIN_TOKEN."
+ },
+ {
+  "id": "healthchecks",
+  "name": "Healthchecks",
+  "category": "Monitoring",
+  "icon": "healthchecks",
+  "description": "Tells you when a cron job or a script did not run.",
+  "compose": "services:\n  healthchecks:\n    image: lscr.io/linuxserver/healthchecks:latest\n    container_name: healthchecks\n    restart: unless-stopped\n    ports:\n      - \"${HEALTHCHECKS_PORT:-8117}:8000\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n      SITE_ROOT: ${PUBLIC_URL:-http://localhost:8117}\n      SITE_NAME: Healthchecks\n      SUPERUSER_EMAIL: ${ADMIN_EMAIL:-admin@example.com}\n      SUPERUSER_PASSWORD: ${ADMIN_PASSWORD}\n      SECRET_KEY: ${SECRET_KEY}\n    volumes:\n      - ./config:/config\n",
+  "note": "PUBLIC_URL is the address the scripts will call."
+ },
+ {
+  "id": "myspeed",
+  "name": "MySpeed",
+  "category": "Monitoring",
+  "icon": "myspeed",
+  "description": "Measures your internet connection regularly and draws a chart.",
+  "compose": "services:\n  myspeed:\n    image: germannewsmaker/myspeed:latest\n    container_name: myspeed\n    restart: unless-stopped\n    ports:\n      - \"${MYSPEED_PORT:-5216}:5216\"\n    volumes:\n      - ./data:/myspeed/data\n"
+ },
+ {
+  "id": "librespeed",
+  "name": "LibreSpeed",
+  "category": "Network",
+  "icon": "librespeed",
+  "description": "Speed test between your device and this server, for checking Wi-Fi and cables.",
+  "compose": "services:\n  librespeed:\n    image: lscr.io/linuxserver/librespeed:latest\n    container_name: librespeed\n    restart: unless-stopped\n    ports:\n      - \"${LIBRESPEED_PORT:-8118}:80\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./config:/config\n"
+ },
+ {
+  "id": "netalertx",
+  "name": "NetAlertX",
+  "category": "Network",
+  "icon": "netalertx",
+  "description": "Shows every device in your network and tells you about new ones.",
+  "compose": "services:\n  netalertx:\n    image: ghcr.io/netalertx/netalertx:latest\n    container_name: netalertx\n    restart: unless-stopped\n    network_mode: host\n    cap_drop:\n      - ALL\n    cap_add:\n      - NET_ADMIN\n      - NET_RAW\n      - NET_BIND_SERVICE\n      - CHOWN\n      - SETUID\n      - SETGID\n    environment:\n      PORT: ${NETALERTX_PORT:-20211}\n    volumes:\n      - netalertx-data:/data\n      - /etc/localtime:/etc/localtime:ro\n    tmpfs:\n      - /tmp:mode=1700\n\nvolumes:\n  netalertx-data:\n",
+  "note": "Set the network to scan (SCAN_SUBNETS) in its settings."
+ },
+ {
+  "id": "traefik",
+  "name": "Traefik",
+  "category": "Network",
+  "icon": "traefik",
+  "description": "Reverse proxy that finds containers by their labels and gets certificates by itself.",
+  "compose": "services:\n  traefik:\n    image: traefik:v3\n    container_name: traefik\n    restart: unless-stopped\n    command:\n      - --providers.docker=true\n      - --providers.docker.exposedbydefault=false\n      - --providers.docker.network=proxy\n      - --entrypoints.web.address=:80\n      - --entrypoints.web.http.redirections.entrypoint.to=websecure\n      - --entrypoints.websecure.address=:443\n      - --entrypoints.websecure.http.tls.certresolver=le\n      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-you@example.com}\n      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json\n      - --certificatesresolvers.le.acme.tlschallenge=true\n      - --api.insecure=true\n    ports:\n      - \"80:80\"\n      - \"443:443\"\n      - \"127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8119}:8080\"\n    volumes:\n      - ./letsencrypt:/letsencrypt\n      - /var/run/docker.sock:/var/run/docker.sock:ro\n    networks:\n      - proxy\n\nnetworks:\n  proxy:\n    name: proxy\n",
+  "note": "Put an app on the network \"proxy\" and give it the labels traefik.enable=true and traefik.http.routers.NAME.rule=Host(`app.example.com`). The dashboard listens only on the server itself."
+ },
+ {
+  "id": "caddy",
+  "name": "Caddy",
+  "category": "Network",
+  "icon": "caddy",
+  "description": "Web server and reverse proxy with automatic https and a very short configuration.",
+  "compose": "services:\n  caddy:\n    image: caddy:2\n    container_name: caddy\n    restart: unless-stopped\n    ports:\n      - \"80:80\"\n      - \"443:443\"\n      - \"443:443/udp\"\n    configs:\n      - source: caddyfile\n        target: /etc/caddy/Caddyfile\n    volumes:\n      - ./data:/data\n      - ./state:/config\n      - ./site:/srv\n\nconfigs:\n  caddyfile:\n    content: |\n      # app.example.com {\n      #   reverse_proxy 192.168.1.10:8096\n      # }\n      :80 {\n        root * /srv\n        file_server\n      }\n",
+  "note": "The Caddyfile is at the end of the compose file. Change it there and deploy again."
+ },
+ {
+  "id": "technitium",
+  "name": "Technitium DNS",
+  "category": "Network",
+  "icon": "technitium",
+  "description": "Full DNS server with ad blocking, own zones and DNS over https.",
+  "compose": "services:\n  technitium:\n    image: technitium/dns-server:latest\n    container_name: technitium\n    restart: unless-stopped\n    ports:\n      - \"${TECHNITIUM_PORT:-5380}:5380\"\n      - \"53:53/tcp\"\n      - \"53:53/udp\"\n    environment:\n      DNS_SERVER_DOMAIN: ${DNS_NAME:-dns-server}\n      DNS_SERVER_ADMIN_PASSWORD: ${ADMIN_PASSWORD}\n    volumes:\n      - ./config:/etc/dns\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD. Port 53 must be free: on Ubuntu switch off the stub listener of systemd-resolved."
+ },
+ {
+  "id": "ddns-updater",
+  "name": "DDNS Updater",
+  "category": "Network",
+  "icon": "ddns-updater",
+  "description": "Keeps DNS records pointing at your home address when it changes. More than 50 providers.",
+  "compose": "services:\n  ddns-updater:\n    image: qmcgaw/ddns-updater:latest\n    container_name: ddns-updater\n    restart: unless-stopped\n    ports:\n      - \"${DDNS_PORT:-8121}:8000\"\n    environment:\n      CONFIG: '{\"settings\":[{\"provider\":\"cloudflare\",\"zone_identifier\":\"${ZONE_ID:-}\",\"domain\":\"${DOMAIN:-home.example.com}\",\"ttl\":600,\"token\":\"${CLOUDFLARE_API:-}\",\"ip_version\":\"ipv4\"}]}'\n      PERIOD: ${PERIOD:-5m}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ddns-data:/updater/data\n\nvolumes:\n  ddns-data:\n",
+  "note": "CLOUDFLARE_API is an API token that may edit the DNS of the zone, ZONE_ID is on the overview page of the domain. The settings of other providers are on github.com/qdm12/ddns-updater."
+ },
+ {
+  "id": "omada",
+  "name": "Omada Controller",
+  "category": "Network",
+  "icon": "omada",
+  "description": "Manages TP-Link Omada access points, switches and gateways.",
+  "compose": "services:\n  omada:\n    image: mbentley/omada-controller:latest\n    container_name: omada\n    restart: unless-stopped\n    network_mode: host\n    stop_grace_period: 60s\n    ulimits:\n      nofile:\n        soft: 4096\n        hard: 8192\n    environment:\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - omada-data:/opt/tplink/EAPController/data\n      - omada-logs:/opt/tplink/EAPController/logs\n\nvolumes:\n  omada-data:\n  omada-logs:\n",
+  "note": "Opens on https port 8043. Back up before a new major version and read its notes, some cannot be skipped."
+ },
+ {
+  "id": "unifi",
+  "name": "UniFi Network Application",
+  "category": "Network",
+  "icon": "unifi",
+  "description": "Controller for Ubiquiti UniFi access points and switches.",
+  "compose": "services:\n  unifi:\n    image: lscr.io/linuxserver/unifi-network-application:latest\n    container_name: unifi\n    restart: unless-stopped\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      TZ: ${TZ:-Etc/UTC}\n      MONGO_USER: unifi\n      MONGO_PASS: ${DB_PASSWORD}\n      MONGO_HOST: unifi-db\n      MONGO_PORT: 27017\n      MONGO_DBNAME: unifi\n      MONGO_AUTHSOURCE: admin\n    ports:\n      - \"${UNIFI_PORT:-8443}:8443\"\n      - \"8080:8080\"\n      - \"3478:3478/udp\"\n      - \"10001:10001/udp\"\n    volumes:\n      - ./config:/config\n    depends_on:\n      - unifi-db\n\n  unifi-db:\n    image: mongo:8.0\n    container_name: unifi-db\n    restart: unless-stopped\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: root\n      MONGO_INITDB_ROOT_PASSWORD: ${ROOT_PASSWORD}\n      MONGO_PASS: ${DB_PASSWORD}\n    configs:\n      - source: init\n        target: /docker-entrypoint-initdb.d/init-mongo.sh\n    volumes:\n      - ./db:/data/db\n\nconfigs:\n  init:\n    content: |\n      mongosh <<EOF\n      use admin\n      db.auth(\"$${MONGO_INITDB_ROOT_USERNAME}\", \"$${MONGO_INITDB_ROOT_PASSWORD}\")\n      db.createUser({ user: \"unifi\", pwd: \"$${MONGO_PASS}\", roles: [\n        \"clusterMonitor\",\n        { db: \"unifi\", role: \"dbOwner\" }, { db: \"unifi_stat\", role: \"dbOwner\" },\n        { db: \"unifi_audit\", role: \"dbOwner\" }, { db: \"unifi_restore\", role: \"dbOwner\" } ] })\n      EOF\n",
+  "note": "Opens over https. Set Inform Host to the address of this server, otherwise access points do not find it. MongoDB needs a processor with AVX."
+ },
+ {
+  "id": "postgresql",
+  "name": "PostgreSQL",
+  "category": "Development",
+  "icon": "postgresql",
+  "description": "The database most apps ask for.",
+  "compose": "services:\n  postgresql:\n    image: postgres:17-alpine\n    container_name: postgresql\n    restart: unless-stopped\n    ports:\n      - \"${POSTGRES_PORT:-5432}:5432\"\n    environment:\n      POSTGRES_USER: ${DB_USER:-postgres}\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n      POSTGRES_DB: ${DB_NAME:-postgres}\n    volumes:\n      - ./data:/var/lib/postgresql/data\n",
+  "note": "A new major version cannot read the old files: dump the data before changing 17 to a higher number."
+ },
+ {
+  "id": "mariadb",
+  "name": "MariaDB",
+  "category": "Development",
+  "icon": "mariadb",
+  "description": "Database compatible with MySQL.",
+  "compose": "services:\n  mariadb:\n    image: mariadb:11\n    container_name: mariadb\n    restart: unless-stopped\n    ports:\n      - \"${MARIADB_PORT:-3306}:3306\"\n    environment:\n      MARIADB_ROOT_PASSWORD: ${ROOT_PASSWORD}\n      MARIADB_DATABASE: ${DB_NAME:-app}\n      MARIADB_USER: ${DB_USER:-app}\n      MARIADB_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./data:/var/lib/mysql\n"
+ },
+ {
+  "id": "mongodb",
+  "name": "MongoDB",
+  "category": "Development",
+  "icon": "mongodb",
+  "description": "Document database.",
+  "compose": "services:\n  mongodb:\n    image: mongo:8.0\n    container_name: mongodb\n    restart: unless-stopped\n    ports:\n      - \"${MONGODB_PORT:-27017}:27017\"\n    environment:\n      MONGO_INITDB_ROOT_USERNAME: ${DB_USER:-root}\n      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./data:/data/db\n",
+  "note": "Needs a processor with AVX."
+ },
+ {
+  "id": "valkey",
+  "name": "Valkey",
+  "category": "Development",
+  "icon": "valkey",
+  "description": "Very fast key-value store and cache, compatible with Redis.",
+  "compose": "services:\n  valkey:\n    image: valkey/valkey:8-alpine\n    container_name: valkey\n    restart: unless-stopped\n    ports:\n      - \"${VALKEY_PORT:-6379}:6379\"\n    command: [\"valkey-server\", \"--requirepass\", \"${DB_PASSWORD}\", \"--appendonly\", \"yes\"]\n    volumes:\n      - ./data:/data\n"
+ },
+ {
+  "id": "adminer",
+  "name": "Adminer",
+  "category": "Development",
+  "icon": "adminer",
+  "description": "Look into PostgreSQL, MySQL, SQLite and other databases in the browser.",
+  "compose": "services:\n  adminer:\n    image: adminer:latest\n    container_name: adminer\n    restart: unless-stopped\n    ports:\n      - \"${ADMINER_PORT:-8122}:8080\"\n",
+  "note": "The server is the name of the database container when both share a network, otherwise the address of this server."
+ },
+ {
+  "id": "phpmyadmin",
+  "name": "phpMyAdmin",
+  "category": "Development",
+  "icon": "phpmyadmin",
+  "description": "Manage MySQL and MariaDB in the browser.",
+  "compose": "services:\n  phpmyadmin:\n    image: phpmyadmin:latest\n    container_name: phpmyadmin\n    restart: unless-stopped\n    ports:\n      - \"${PHPMYADMIN_PORT:-8124}:80\"\n    environment:\n      PMA_ARBITRARY: 1\n"
+ },
+ {
+  "id": "cloudbeaver",
+  "name": "CloudBeaver",
+  "category": "Development",
+  "icon": "cloudbeaver",
+  "description": "Database client for the browser, by the makers of DBeaver.",
+  "compose": "services:\n  cloudbeaver:\n    image: dbeaver/cloudbeaver:latest\n    container_name: cloudbeaver\n    restart: unless-stopped\n    ports:\n      - \"${CLOUDBEAVER_PORT:-8978}:8978\"\n    volumes:\n      - cloudbeaver-workspace:/opt/cloudbeaver/workspace\n\nvolumes:\n  cloudbeaver-workspace:\n"
+ },
+ {
+  "id": "registry",
+  "name": "Docker Registry",
+  "category": "Development",
+  "icon": "docker",
+  "description": "Your own registry for container images, with a page to look through it.",
+  "compose": "services:\n  registry:\n    image: registry:3\n    container_name: registry\n    restart: unless-stopped\n    ports:\n      - \"${REGISTRY_PORT:-5001}:5000\"\n    environment:\n      REGISTRY_STORAGE_DELETE_ENABLED: \"true\"\n    volumes:\n      - ./data:/var/lib/registry\n\n  registry-ui:\n    image: joxit/docker-registry-ui:latest\n    container_name: registry-ui\n    restart: unless-stopped\n    ports:\n      - \"${REGISTRY_UI_PORT:-8125}:80\"\n    environment:\n      SINGLE_REGISTRY: \"true\"\n      REGISTRY_TITLE: Registry\n      NGINX_PROXY_PASS_URL: http://registry:5000\n      DELETE_IMAGES: \"true\"\n    depends_on:\n      - registry\n",
+  "note": "It has no password: keep it inside your network. Docker needs https for a registry on another machine, or an entry in insecure-registries."
+ },
+ {
+  "id": "jenkins",
+  "name": "Jenkins",
+  "category": "Development",
+  "icon": "jenkins",
+  "description": "Builds, tests and deploys software automatically.",
+  "compose": "services:\n  jenkins:\n    image: jenkins/jenkins:lts\n    container_name: jenkins\n    restart: unless-stopped\n    ports:\n      - \"${JENKINS_PORT:-8126}:8080\"\n      - \"50000:50000\"\n    volumes:\n      - jenkins-home:/var/jenkins_home\n\nvolumes:\n  jenkins-home:\n",
+  "note": "The first password is in the logs."
+ },
+ {
+  "id": "mailpit",
+  "name": "Mailpit",
+  "category": "Development",
+  "icon": "mailpit",
+  "description": "Catches the emails of apps you are testing and shows them, nothing is delivered.",
+  "compose": "services:\n  mailpit:\n    image: axllent/mailpit:latest\n    container_name: mailpit\n    restart: unless-stopped\n    ports:\n      - \"${MAILPIT_PORT:-8025}:8025\"\n      - \"${SMTP_PORT:-1025}:1025\"\n    environment:\n      MP_DATABASE: /data/mailpit.db\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./data:/data\n"
+ },
+ {
+  "id": "anythingllm",
+  "name": "AnythingLLM",
+  "category": "AI",
+  "icon": "anything-llm",
+  "description": "Chat with your documents, using local or online language models.",
+  "compose": "services:\n  anythingllm:\n    image: mintplexlabs/anythingllm:latest\n    container_name: anythingllm\n    restart: unless-stopped\n    ports:\n      - \"${ANYTHINGLLM_PORT:-3031}:3001\"\n    cap_add:\n      - SYS_ADMIN\n    environment:\n      STORAGE_DIR: /app/server/storage\n    volumes:\n      - anythingllm-storage:/app/server/storage\n\nvolumes:\n  anythingllm-storage:\n"
+ },
+ {
+  "id": "localai",
+  "name": "LocalAI",
+  "category": "AI",
+  "icon": "localai",
+  "description": "Runs language, picture and speech models with the API of OpenAI.",
+  "compose": "services:\n  localai:\n    image: localai/localai:latest\n    container_name: localai\n    restart: unless-stopped\n    ports:\n      - \"${LOCALAI_PORT:-8127}:8080\"\n    volumes:\n      - ./models:/models\n      - ./backends:/backends\n      - ./configuration:/configuration\n      - ./data:/data\n",
+  "note": "This image uses the processor. For a graphics card choose another tag, see localai.io."
+ },
+ {
+  "id": "flowise",
+  "name": "Flowise",
+  "category": "AI",
+  "icon": "flowise",
+  "description": "Build AI agents and chat flows by connecting blocks.",
+  "compose": "services:\n  flowise:\n    image: flowiseai/flowise:latest\n    container_name: flowise\n    restart: unless-stopped\n    ports:\n      - \"${FLOWISE_PORT:-3032}:3000\"\n    user: root\n    environment:\n      DATABASE_PATH: /data\n      SECRETKEY_PATH: /data\n      LOG_PATH: /data/logs\n      BLOB_STORAGE_PATH: /data/storage\n    volumes:\n      - ./data:/data\n"
+ },
+ {
+  "id": "ghost",
+  "name": "Ghost",
+  "category": "Web",
+  "icon": "ghost",
+  "description": "Publish a blog or a newsletter, with members and subscriptions.",
+  "compose": "services:\n  ghost:\n    image: ghost:6-alpine\n    container_name: ghost\n    restart: unless-stopped\n    ports:\n      - \"${GHOST_PORT:-2368}:2368\"\n    environment:\n      url: ${PUBLIC_URL:-http://localhost:2368}\n      database__client: mysql\n      database__connection__host: ghost-db\n      database__connection__user: ghost\n      database__connection__password: ${DB_PASSWORD}\n      database__connection__database: ghost\n    volumes:\n      - ./content:/var/lib/ghost/content\n    depends_on:\n      ghost-db:\n        condition: service_healthy\n\n  ghost-db:\n    image: mysql:8.4\n    container_name: ghost-db\n    restart: unless-stopped\n    environment:\n      MYSQL_RANDOM_ROOT_PASSWORD: \"yes\"\n      MYSQL_DATABASE: ghost\n      MYSQL_USER: ghost\n      MYSQL_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/mysql\n    healthcheck:\n      test: [\"CMD-SHELL\", \"mysqladmin ping -h 127.0.0.1 -u ghost -p$$MYSQL_PASSWORD\"]\n      interval: 10s\n      timeout: 5s\n      retries: 20\n",
+  "note": "PUBLIC_URL must be the address of the site. The administration is at /ghost."
+ },
+ {
+  "id": "matomo",
+  "name": "Matomo",
+  "category": "Web",
+  "icon": "matomo",
+  "description": "Website analytics with everything Google Analytics has, on your own server.",
+  "compose": "services:\n  matomo:\n    image: matomo:latest\n    container_name: matomo\n    restart: unless-stopped\n    ports:\n      - \"${MATOMO_PORT:-8128}:80\"\n    environment:\n      MATOMO_DATABASE_HOST: matomo-db\n      MATOMO_DATABASE_DBNAME: matomo\n      MATOMO_DATABASE_USERNAME: matomo\n      MATOMO_DATABASE_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./html:/var/www/html\n    depends_on:\n      matomo-db:\n        condition: service_healthy\n\n  matomo-db:\n    image: mariadb:11\n    container_name: matomo-db\n    restart: unless-stopped\n    environment:\n      MARIADB_RANDOM_ROOT_PASSWORD: \"yes\"\n      MARIADB_DATABASE: matomo\n      MARIADB_USER: matomo\n      MARIADB_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/mysql\n    healthcheck:\n      test: [\"CMD\", \"healthcheck.sh\", \"--connect\", \"--innodb_initialized\"]\n      start_period: 30s\n      interval: 10s\n      timeout: 5s\n      retries: 10\n"
+ },
+ {
+  "id": "shlink",
+  "name": "Shlink",
+  "category": "Web",
+  "icon": "shlink",
+  "description": "Your own short links, with statistics.",
+  "compose": "services:\n  shlink:\n    image: shlinkio/shlink:stable\n    container_name: shlink\n    restart: unless-stopped\n    ports:\n      - \"${SHLINK_PORT:-8129}:8080\"\n    environment:\n      DEFAULT_DOMAIN: ${SHORT_DOMAIN:-s.example.com}\n      IS_HTTPS_ENABLED: ${HTTPS:-true}\n      INITIAL_API_KEY: ${API_KEY}\n      DB_DRIVER: postgres\n      DB_HOST: shlink-db\n      DB_NAME: shlink\n      DB_USER: shlink\n      DB_PASSWORD: ${DB_PASSWORD}\n    depends_on:\n      shlink-db:\n        condition: service_healthy\n\n  shlink-web:\n    image: shlinkio/shlink-web-client:stable\n    container_name: shlink-web\n    restart: unless-stopped\n    ports:\n      - \"${SHLINK_WEB_PORT:-8130}:8080\"\n\n  shlink-db:\n    image: postgres:17-alpine\n    container_name: shlink-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: shlink\n      POSTGRES_USER: shlink\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U shlink -d shlink\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Open the page on SHLINK_WEB_PORT and add the server with its address and API_KEY."
+ },
+ {
+  "id": "listmonk",
+  "name": "listmonk",
+  "category": "Mail",
+  "icon": "listmonk",
+  "description": "Newsletters and mailing lists, fast and simple.",
+  "compose": "services:\n  listmonk:\n    image: listmonk/listmonk:latest\n    container_name: listmonk\n    restart: unless-stopped\n    ports:\n      - \"${LISTMONK_PORT:-9001}:9000\"\n    command: [sh, -c, \"./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && ./listmonk --config ''\"]\n    environment:\n      LISTMONK_app__address: 0.0.0.0:9000\n      LISTMONK_db__host: listmonk-db\n      LISTMONK_db__port: 5432\n      LISTMONK_db__user: listmonk\n      LISTMONK_db__password: ${DB_PASSWORD}\n      LISTMONK_db__database: listmonk\n      LISTMONK_db__ssl_mode: disable\n      LISTMONK_ADMIN_USER: admin\n      LISTMONK_ADMIN_PASSWORD: ${ADMIN_PASSWORD}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./uploads:/listmonk/uploads\n    depends_on:\n      listmonk-db:\n        condition: service_healthy\n\n  listmonk-db:\n    image: postgres:17-alpine\n    container_name: listmonk-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_DB: listmonk\n      POSTGRES_USER: listmonk\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - ./db:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U listmonk -d listmonk\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD, then set your mail server in Settings, SMTP."
+ },
+ {
+  "id": "roundcube",
+  "name": "Roundcube",
+  "category": "Mail",
+  "icon": "roundcube",
+  "description": "Read your mail in the browser, with any IMAP server.",
+  "compose": "services:\n  roundcube:\n    image: roundcube/roundcubemail:latest\n    container_name: roundcube\n    restart: unless-stopped\n    ports:\n      - \"${ROUNDCUBE_PORT:-8132}:80\"\n    environment:\n      ROUNDCUBEMAIL_DEFAULT_HOST: ${IMAP_HOST:-ssl://imap.example.com}\n      ROUNDCUBEMAIL_DEFAULT_PORT: ${IMAP_PORT:-993}\n      ROUNDCUBEMAIL_SMTP_SERVER: ${SMTP_HOST:-tls://smtp.example.com}\n      ROUNDCUBEMAIL_SMTP_PORT: ${SMTP_PORT:-587}\n      ROUNDCUBEMAIL_DB_TYPE: sqlite\n    volumes:\n      - ./db:/var/roundcube/db\n"
+ },
+ {
+  "id": "mumble",
+  "name": "Mumble",
+  "category": "Chat",
+  "icon": "mumble",
+  "description": "Voice chat with low delay for games and groups.",
+  "compose": "services:\n  mumble:\n    image: mumblevoip/mumble-server:latest\n    container_name: mumble\n    restart: unless-stopped\n    ports:\n      - \"${MUMBLE_PORT:-64738}:64738\"\n      - \"${MUMBLE_PORT:-64738}:64738/udp\"\n    environment:\n      MUMBLE_SUPERUSER_PASSWORD: ${ADMIN_PASSWORD}\n      MUMBLE_CONFIG_SERVER_PASSWORD: ${JOIN_CODE:-}\n    volumes:\n      - mumble-data:/data\n\nvolumes:\n  mumble-data:\n",
+  "note": "Connect with the Mumble app. SuperUser with ADMIN_PASSWORD manages the channels; JOIN_CODE is the password for everyone else (empty = open)."
+ },
+ {
+  "id": "teamspeak",
+  "name": "TeamSpeak 3",
+  "category": "Chat",
+  "icon": "teamspeak",
+  "description": "The well-known voice server.",
+  "compose": "services:\n  teamspeak:\n    image: teamspeak:latest\n    container_name: teamspeak\n    restart: unless-stopped\n    ports:\n      - \"${TEAMSPEAK_PORT:-9987}:9987/udp\"\n      - \"10011:10011\"\n      - \"30033:30033\"\n    environment:\n      TS3SERVER_LICENSE: accept\n    volumes:\n      - teamspeak-data:/var/ts3server\n\nvolumes:\n  teamspeak-data:\n",
+  "note": "Deploying accepts the TeamSpeak licence. The admin token is in the logs of the first start."
+ },
+ {
+  "id": "apprise",
+  "name": "Apprise API",
+  "category": "Notifications",
+  "icon": "apprise",
+  "description": "One address that passes messages on to more than 100 services.",
+  "compose": "services:\n  apprise:\n    image: caronc/apprise:latest\n    container_name: apprise\n    restart: unless-stopped\n    ports:\n      - \"${APPRISE_PORT:-8131}:8000\"\n    environment:\n      PUID: ${PUID:-1000}\n      PGID: ${PGID:-1000}\n      APPRISE_STATEFUL_MODE: simple\n    volumes:\n      - ./config:/config\n"
+ },
+ {
+  "id": "kopia",
+  "name": "Kopia",
+  "category": "Backup",
+  "icon": "kopia",
+  "description": "Fast, encrypted backups of folders to S3, B2, SFTP or a disk.",
+  "compose": "services:\n  kopia:\n    image: kopia/kopia:latest\n    container_name: kopia\n    restart: unless-stopped\n    ports:\n      - \"${KOPIA_PORT:-51515}:51515\"\n    command:\n      - server\n      - start\n      - --insecure\n      - --disable-csrf-token-checks\n      - --address=0.0.0.0:51515\n      - --server-username=admin\n      - --server-password=${ADMIN_PASSWORD}\n    environment:\n      KOPIA_PASSWORD: ${REPOSITORY_PASSWORD}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./config:/app/config\n      - ./cache:/app/cache\n      - ./logs:/app/logs\n      - ${BACKUP_DIR:-/srv}:/data:ro\n",
+  "note": "Sign in as admin with ADMIN_PASSWORD. Write down REPOSITORY_PASSWORD, without it the backups cannot be read."
+ },
+ {
+  "id": "minecraft-bedrock",
+  "name": "Minecraft Bedrock server",
+  "category": "Games",
+  "icon": "minecraft",
+  "description": "For players on phones, consoles and Windows.",
+  "compose": "services:\n  minecraft-bedrock:\n    image: itzg/minecraft-bedrock-server:latest\n    container_name: minecraft-bedrock\n    restart: unless-stopped\n    ports:\n      - \"${BEDROCK_PORT:-19133}:19132/udp\"\n    stdin_open: true\n    tty: true\n    environment:\n      EULA: \"TRUE\"\n      SERVER_NAME: ${SERVER_NAME:-Trinity}\n      GAMEMODE: ${GAMEMODE:-survival}\n      DIFFICULTY: ${DIFFICULTY:-normal}\n    volumes:\n      - ./data:/data\n",
+  "note": "Deploying accepts the Minecraft EULA (minecraft.net/eula). Forward the UDP port on your router for players outside."
+ },
+ {
+  "id": "valheim",
+  "name": "Valheim server",
+  "category": "Games",
+  "icon": "valheim",
+  "description": "Dedicated server with automatic updates and backups of the world.",
+  "compose": "services:\n  valheim:\n    image: ghcr.io/community-valheim-tools/valheim-server:latest\n    container_name: valheim\n    restart: unless-stopped\n    cap_add:\n      - SYS_NICE\n    stop_grace_period: 2m\n    ports:\n      - \"2456-2457:2456-2457/udp\"\n    environment:\n      SERVER_NAME: ${SERVER_NAME:-Trinity}\n      WORLD_NAME: ${WORLD_NAME:-Midgard}\n      SERVER_PASS: ${SERVER_PASSWORD}\n      SERVER_PUBLIC: ${SERVER_PUBLIC:-false}\n      TZ: ${TZ:-Etc/UTC}\n    volumes:\n      - ./config:/config\n      - ./server:/opt/valheim\n",
+  "note": "The first start downloads about 1 GB. Forward UDP 2456 and 2457 on your router. The password must have at least 5 characters."
+ },
+ {
+  "id": "factorio",
+  "name": "Factorio server",
+  "category": "Games",
+  "icon": "factorio",
+  "description": "Dedicated server for building the factory together.",
+  "compose": "services:\n  factorio:\n    image: factoriotools/factorio:stable\n    container_name: factorio\n    restart: unless-stopped\n    ports:\n      - \"${FACTORIO_PORT:-34197}:34197/udp\"\n    volumes:\n      - factorio-data:/factorio\n\nvolumes:\n  factorio-data:\n",
+  "note": "Settings are in config/server-settings.json inside the volume."
  }
 ];

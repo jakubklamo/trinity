@@ -13,7 +13,7 @@ import {
   getUser, getUserByName, hasMfa, mfaRequired, publicUser, setupState, newRecoveryCodes, useRecoveryCode, passkeyCount,
 } from './users.ts';
 import {
-  startSession, completeMfa, endSession, loadSession, requireAuth, isElevated, ELEVATION_MS,
+  startSession, completeMfa, endSession, loadSession, requireAuth, isElevated, requireFresh, ELEVATION_MS,
 } from './sessions.ts';
 import { registrationOptions, registrationVerify, authenticationOptions, authenticationVerify, listPasskeys } from './webauthn.ts';
 
@@ -29,8 +29,11 @@ function failed(key: string) {
   const n = fresh ? 1 : a!.n + 1;
   attempts.set(key, { n, until: Date.now() + 10 * 60_000 });
   if (n === 8) {
-    const [ip, who] = key.split('|');
-    notify('security', { title: 'Repeated failed sign-ins', body: `${n} failed attempts for "${who}" from ${ip}. Further tries are blocked for 10 minutes.`, link: '/settings/system' });
+    // "<ip>|<username>" for passwords, "mfa|<user id>" and "elevate|<user id>" for a second factor or password check
+    const [kind, name] = key.split('|');
+    const user = /^(mfa|elevate)$/.test(kind) ? getUser(Number(name))?.username ?? name : name;
+    const what = kind === 'mfa' ? `wrong two-factor codes for "${user}" (the password was right)` : kind === 'elevate' ? `wrong passwords for "${user}" from a signed-in session` : `failed attempts for "${user}" from ${kind}`;
+    notify('security', { title: 'Repeated failed sign-ins', body: `${n} ${what}. Further tries are blocked for 10 minutes.`, link: '/settings/system' });
   }
 }
 
@@ -94,7 +97,8 @@ export default async function authRoutes(app: FastifyInstance) {
   app.post('/api/auth/mfa/passkey/options', { preHandler: pending }, async (req) => authenticationOptions(req, req.user!.id));
   app.post('/api/auth/mfa/passkey/verify', { preHandler: pending }, async (req, reply) => {
     const b = parse(z.object({ flowId: z.string(), response: z.any() }), req.body);
-    await authenticationVerify(b.flowId, b.response);
+    // the public passkey sign-in hands out flows for any account, so check whose passkey this was
+    if (await authenticationVerify(b.flowId, b.response) !== req.user!.id) fail(401, 'That passkey belongs to another account', 'BAD_CREDENTIALS');
     return finish(req, reply, 'passkey');
   });
 
@@ -162,6 +166,7 @@ export default async function authRoutes(app: FastifyInstance) {
 
   // TOTP enrolment
   app.post('/api/account/totp/setup', self, async (req) => {
+    requireFresh(req);
     const secret = newTotpSecret();
     db.prepare('UPDATE users SET totp_pending = ? WHERE id = ?').run(secret, req.user!.id);
     const url = otpauthUrl(secret, req.user!.username);
@@ -179,6 +184,7 @@ export default async function authRoutes(app: FastifyInstance) {
     return { recoveryCodes: hadMfa ? undefined : await newRecoveryCodes(u.id) };
   });
   app.delete('/api/account/totp', self, async (req) => {
+    requireFresh(req);
     const u = req.user!;
     if (mfaRequired(u) && passkeyCount(u.id) === 0) fail(400, 'Two-factor is mandatory for your account. Add a passkey before removing TOTP.');
     db.prepare('UPDATE users SET totp_secret = NULL, totp_pending = NULL WHERE id = ?').run(u.id);
@@ -186,6 +192,7 @@ export default async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
   app.post('/api/account/recovery-codes', self, async (req) => {
+    requireFresh(req);
     if (!hasMfa(req.user!)) fail(400, 'Enable two-factor first');
     audit({ ...who(req), action: 'account.recovery_codes' });
     return { recoveryCodes: await newRecoveryCodes(req.user!.id) };
@@ -193,7 +200,7 @@ export default async function authRoutes(app: FastifyInstance) {
 
   // Passkeys
   app.get('/api/account/passkeys', self, async (req) => listPasskeys(req.user!.id));
-  app.post('/api/account/passkeys/options', self, async (req) => registrationOptions(req, req.user!));
+  app.post('/api/account/passkeys/options', self, async (req) => { requireFresh(req); return registrationOptions(req, req.user!); });
   app.post('/api/account/passkeys/verify', self, async (req) => {
     const b = parse(z.object({ flowId: z.string(), response: z.any(), name: z.string().min(1).max(64).default('Passkey') }), req.body);
     const hadMfa = hasMfa(req.user!);
@@ -202,6 +209,7 @@ export default async function authRoutes(app: FastifyInstance) {
     return { recoveryCodes: hadMfa ? undefined : await newRecoveryCodes(req.user!.id) };
   });
   app.delete('/api/account/passkeys/:id', self, async (req) => {
+    requireFresh(req);
     const { id } = req.params as { id: string };
     const u = req.user!;
     if (mfaRequired(u) && !u.totp_secret && passkeyCount(u.id) <= 1) fail(400, 'Two-factor is mandatory for your account. Keep at least one method.');

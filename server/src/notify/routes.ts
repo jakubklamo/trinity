@@ -122,7 +122,7 @@ export default async function notifyRoutes(app: FastifyInstance) {
         const ev = (n as { event: string }).event;
         if (isAdmin(req)) return true;
         if (ev === 'security') return false;
-        return hasDocker(req.user!) || !['updates', 'containers', 'tasks'].includes(ev);
+        return hasDocker(req.user!) || !['updates', 'containers', 'tasks', 'digest'].includes(ev);
       });
   });
 

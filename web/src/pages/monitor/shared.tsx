@@ -9,7 +9,7 @@ export type MonitorType = 'http' | 'tcp' | 'ping' | 'dns' | 'cert' | 'docker' | 
 export interface Monitor {
   id: number; name: string; type: MonitorType; target: string; config: Record<string, unknown>; interval: number; retries: number;
   enabled: boolean; group: string | null; pushToken: string | null; status: number | null; lastCheck: number | null; ping: number | null;
-  message: string | null; uptime24: number | null; recent: { status: number; ping: number | null }[];
+  message: string | null; uptime24: number | null; recent: { status: number; ping: number | null }[]; maintenance?: boolean;
 }
 
 export const TYPES: { id: MonitorType; label: string; hint: string }[] = [

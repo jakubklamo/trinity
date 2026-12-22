@@ -41,9 +41,9 @@ export default function Users() {
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id} style={u.disabled ? { opacity: .45 } : undefined}>
-                    <td><span className="row"><Avatar user={u} /><span><b style={{ fontWeight: 500 }}>{u.username}</b>{u.id === me!.user.id && <span className="dim"> (you)</span>}{u.mustChangePassword && <div className="dim" style={{ fontSize: 11 }}>temporary password</div>}</span></span></td>
+                    <td><span className="row"><Avatar user={u} /><span><b style={{ fontWeight: 500 }}>{u.username}</b>{u.id === me!.user.id && <span className="dim"> (you)</span>}{u.owner && <span className="pill" style={{ marginLeft: 8 }} title="The first admin. Other admins cannot change this account.">owner</span>}{u.mustChangePassword && <div className="dim" style={{ fontSize: 11 }}>temporary password</div>}</span></span></td>
                     <td>
-                      <select className="input" style={{ height: 30, width: 120 }} value={u.role} disabled={u.id === me!.user.id} onChange={(e) => patch(u, { role: e.target.value })}>
+                      <select className="input" style={{ height: 30, width: 120 }} value={u.role} disabled={u.id === me!.user.id || (u.owner && !me!.user.owner)} onChange={(e) => patch(u, { role: e.target.value })}>
                         {ROLES.map((r) => <option key={r.id} value={r.id}>{r.id}</option>)}
                       </select>
                     </td>
@@ -51,10 +51,10 @@ export default function Users() {
                     <td><Switch on={u.envAccess} disabled={u.role === 'admin' || !u.dockerAccess} onChange={(v) => patch(u, { envAccess: v })} /></td>
                     <td><Switch on={!!u.shellAccess} disabled={!me!.user.owner || u.owner || u.role === 'viewer' || !u.dockerAccess} onChange={(v) => patch(u, { shellAccess: v })}
                       title={u.owner ? 'The owner always has a shell' : !me!.user.owner ? 'Only the owner gives shell access' : u.role === 'viewer' ? 'Operators and admins only' : undefined} /></td>
-                    <td className="dim hide-sm">{u.mfa.totp || u.mfa.passkeys ? [u.mfa.totp && 'app', u.mfa.passkeys && `${u.mfa.passkeys} passkey${u.mfa.passkeys > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'none'}</td>
+                    <td className="dim hide-sm">{u.mfa.totp || u.mfa.passkeys ? [u.mfa.totp && 'code', u.mfa.passkeys && `${u.mfa.passkeys} passkey${u.mfa.passkeys > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'none'}</td>
                     <td className="dim hide-sm">{ago(u.lastLoginAt)}</td>
                     <td className="actions">
-                      {u.id !== me!.user.id && (
+                      {u.id !== me!.user.id && !u.owner && (
                         <Menu trigger={(t) => <button className="btn ghost sm icon" onClick={t}><MoreHorizontal /></button>}>
                           <button onClick={async () => {
                             if (!(await dialog.confirm(`Reset password of ${u.username}?`, 'A new temporary password is generated; their sessions end.', { confirm: 'Reset' }))) return;

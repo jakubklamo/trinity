@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
-import { Pencil, Plus, Save, X, Trash2, Download, ArrowUp, ArrowDown, Settings2, LayoutGrid, Check } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Pencil, Plus, Save, X, Trash2, Download, ArrowUp, ArrowDown, Settings2, LayoutGrid, Check, MonitorPlay, FileUp, Boxes } from 'lucide-react';
 import { api, revalidate, setCached } from '../../api.ts';
 import { useApi } from '../../hooks.ts';
 import { useAuth } from '../../auth.tsx';
 import { useDialog, useToast, Modal } from '../../ui/Feedback.tsx';
-import { AsyncButton, Switch, Spinner, Empty } from '../../ui/Bits.tsx';
+import { AsyncButton, Menu, Switch, Spinner, Empty } from '../../ui/Bits.tsx';
 import type { Board, BoardData, Section, Tile } from '../../types.ts';
 import { TileBody, AppIcon } from './Tiles.tsx';
 import TileEditor from './TileEditor.tsx';
+import ImportTools, { TOOLS } from '../settings/ImportTools.tsx';
 import { dockerPathFor } from './openInDocker.ts';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -23,6 +24,8 @@ export default function Dashboard() {
   const toast = useToast();
   const board = boards?.find((b) => String(b.id) === id) ?? boards?.[0];
   const [editing, setEditing] = useState(false);
+  const [fromDocker, setFromDocker] = useState(false);
+  const [tool, setTool] = useState<string | null>(null);
   useEffect(() => setEditing(false), [board?.id]);
 
   const addBoard = async () => {
@@ -39,9 +42,17 @@ export default function Dashboard() {
             : boards.map((b) => <button key={b.id} className={`board-tab${b.id === board?.id ? ' active' : ''}`} onClick={() => nav(`/board/${b.id}`)}>{b.name}</button>)}
           {can('operator') && boards && <button className="btn ghost sm icon" title="New board" onClick={addBoard}><Plus /></button>}
         </div>
-        {can('operator') && board && !editing && <button className="btn" onClick={() => setEditing(true)}><Pencil />Edit</button>}
+        {board && !editing && <Link className="btn ghost icon" title="Full screen for a tablet or a TV" to="/wall"><MonitorPlay /></Link>}
+        {can('operator') && board && !editing && <>
+          <Menu trigger={(t) => <button className="btn" title="Import from" onClick={t}><Download /><span className="hide-sm">Import from</span></button>}>
+            <button onClick={() => { setEditing(true); setFromDocker(true); }}><Boxes />Docker</button>
+            {can('admin') && TOOLS.filter((x) => x.gives === 'boards').map((x) => <button key={x.name} onClick={() => setTool(x.name)}><FileUp />{x.name}</button>)}
+          </Menu>
+          <button className="btn" onClick={() => setEditing(true)}><Pencil />Edit</button>
+        </>}
       </div>
-      {!board ? <BoardSkeleton /> : <BoardView key={board.id} board={board} onChanged={reload} editing={editing} setEditing={setEditing} />}
+      {tool && <ImportTools only={tool} onClose={() => setTool(null)} onDone={async (made) => { await reload(); if (made) nav(`/board/${made}`); }} />}
+      {!board ? <BoardSkeleton /> : <BoardView key={board.id} board={board} onChanged={reload} editing={editing} setEditing={setEditing} importOpen={fromDocker} setImportOpen={setFromDocker} />}
     </div>
   );
 }
@@ -59,7 +70,7 @@ function BoardSkeleton() {
   );
 }
 
-function BoardView({ board, onChanged, editing, setEditing }: { board: Board; onChanged: () => void; editing: boolean; setEditing: (v: boolean) => void }) {
+export function BoardView({ board, onChanged, editing, setEditing, importOpen, setImportOpen }: { board: Board; onChanged: () => void; editing: boolean; setEditing: (v: boolean) => void; importOpen?: boolean; setImportOpen?: (v: boolean) => void }) {
   const { can, docker } = useAuth();
   const dialog = useDialog();
   const toast = useToast();
@@ -68,7 +79,6 @@ function BoardView({ board, onChanged, editing, setEditing }: { board: Board; on
   const [tileEdit, setTileEdit] = useState<{ sectionId: string; tile: Tile } | null>(null);
   const [drag, setDrag] = useState<{ s: string; t: string } | null>(null);
   const [over, setOver] = useState<{ s: string; t?: string } | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
   const { data: status } = useApi<Record<string, { ok: boolean; ms?: number; status?: number; error?: string }>>(`/api/boards/${board.id}/status`, { interval: 30000 });
 
   useEffect(() => { if (!editing) setDraft({ name: board.name, data: clone(board.data) }); }, [board, editing]);
@@ -126,7 +136,7 @@ function BoardView({ board, onChanged, editing, setEditing }: { board: Board; on
           <input className="input" style={{ width: 200, height: 32 }} value={draft.name} onChange={(e) => setDraft((x) => ({ ...x, name: e.target.value }))} aria-label="Board name" />
           <Switch on={mono} onChange={(v) => mutate((d) => { d.settings = { ...d.settings, monochromeIcons: v }; })} label={<span className="hide-sm">Monochrome icons</span>} />
           <span className="grow" />
-          <button className="btn sm" onClick={() => setImportOpen(true)}><Download />Import from Docker</button>
+          <button className="btn sm" onClick={() => setImportOpen?.(true)}><Download />Import from Docker</button>
           <button className="btn sm" onClick={() => mutate((d) => { d.sections.push({ id: uid(), title: 'New section', tiles: [] }); })}><Plus />Section</button>
           <button className="btn sm ghost icon" title="Delete board" onClick={removeBoard}><Trash2 /></button>
           <button className="btn sm ghost" onClick={() => setEditing(false)}><X />Cancel</button>
@@ -195,7 +205,7 @@ function BoardView({ board, onChanged, editing, setEditing }: { board: Board; on
           setTileEdit(null);
         }} />
       )}
-      {importOpen && <ImportModal existing={data} onClose={() => setImportOpen(false)} onAdd={(tiles) => {
+      {importOpen && <ImportModal existing={data} onClose={() => setImportOpen?.(false)} onAdd={(tiles) => {
         mutate((d) => {
           for (const { group, tile } of tiles) {
             let sec = d.sections.find((x) => x.title.toLowerCase() === group.toLowerCase());
@@ -203,7 +213,7 @@ function BoardView({ board, onChanged, editing, setEditing }: { board: Board; on
             sec.tiles.push(tile);
           }
         });
-        setImportOpen(false);
+        setImportOpen?.(false);
         toast.ok(`${tiles.length} tiles added. Save to keep them.`);
       }} />}
     </div>

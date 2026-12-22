@@ -5,6 +5,7 @@ import { useLive } from '../hooks.ts';
 import { useAuth } from '../auth.tsx';
 import { useToast } from './Feedback.tsx';
 import { Dot } from './Bits.tsx';
+import { tr } from '../i18n.ts';
 
 export interface Job { id: string; title: string; stack?: string; username?: string; stoppable?: boolean; state: 'queued' | 'running' | 'ok' | 'failed' | 'cancelled'; createdAt: number; startedAt?: number; finishedAt?: number; code?: number; position?: number }
 type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
@@ -124,7 +125,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
             <div className="console-tabs">
               {shown.map((t) => (
                 <button key={t.id} className={`console-tab${t.id === current.id ? ' active' : ''}`} onClick={() => { setActive(t.id); setMin(false); }} title={t.username ? `started by ${t.username}` : undefined}>
-                  <Dot state={dotFor(t.state)} />{t.title}{t.state === 'queued' && <span className="dim">#{t.position}</span>}
+                  <Dot state={dotFor(t.state)} />{tr(t.title)}{t.state === 'queued' && <span className="dim">#{t.position}</span>}
                 </button>
               ))}
             </div>

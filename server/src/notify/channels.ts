@@ -51,7 +51,7 @@ export const CHANNELS: Record<string, ChannelType> = {
     send: (c, m) => ok(http(`${(c.server || 'https://ntfy.sh').replace(/\/$/, '')}/${encodeURIComponent(c.topic)}`, {
       method: 'POST', body: m.body || m.title,
       headers: {
-        Title: encodeURIComponent(m.title), 'X-Title-Encoding': 'uri', Priority: m.level === 'error' ? '5' : m.level === 'warning' ? '4' : '3',
+        Title: /^[\x20-\x7e]*$/.test(m.title) ? m.title : `=?UTF-8?B?${Buffer.from(m.title).toString('base64')}?=`, Priority: m.level === 'error' ? '5' : m.level === 'warning' ? '4' : '3',
         Tags: m.level === 'error' ? 'rotating_light' : m.level === 'warning' ? 'warning' : m.level === 'success' ? 'white_check_mark' : 'information_source',
         ...(m.link ? { Click: m.link } : {}), ...(c.token ? { Authorization: `Bearer ${c.token}` } : {}),
       },

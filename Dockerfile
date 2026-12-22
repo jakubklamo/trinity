@@ -14,9 +14,9 @@ RUN npm ci --omit=dev --no-audit --no-fund
 
 # ---------- runtime ----------
 FROM node:24-alpine
-# docker CLI + compose drive the stacks, restic does backups (in helper containers),
+# docker CLI + compose drive the stacks (buildx for those with `build:`), git the ones kept in a repository, restic does backups (in helper containers),
 # tini reaps child processes, tzdata makes TZ work for schedules
-RUN apk add --no-cache docker-cli docker-cli-compose tini restic tzdata iputils-ping ca-certificates \
+RUN apk add --no-cache docker-cli docker-cli-compose docker-cli-buildx git tini restic tzdata iputils-ping ca-certificates \
  && printf '#!/bin/sh\nexec node /app/server/src/cli.ts "$@"\n' > /usr/local/bin/trinity \
  && chmod +x /usr/local/bin/trinity
 ENV NODE_ENV=production \

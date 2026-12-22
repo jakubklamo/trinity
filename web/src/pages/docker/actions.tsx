@@ -34,7 +34,7 @@ export function useStackAction() {
       : 'Runs docker compose down and up -d: fresh containers and networks. Volumes and files stay. Useful when a stack is stuck or restart-looping.', { confirm: 'Recreate' }))) return false;
     if (mount && !mount.ok && (action === 'start' || action === 'update' || action === 'recreate')
       && !(await dialog.confirm(`${STACK_ACTIONS[action].label} ${stack} anyway?`, mountWarning(mount), { confirm: 'Continue anyway', danger: true }))) return false;
-    if (action === 'down' && !(await dialog.confirm(`Take ${stack} down?`, 'Containers and networks of this stack are removed. Volumes and files stay. Start brings it back.', { confirm: 'Down', danger: true }))) return false;
+    if (action === 'down' && !(await dialog.confirm(`Take ${stack} down?`, 'Containers and networks of this stack are removed. Volumes and files stay. Start brings it back.', { confirm: 'Take down', danger: true }))) return false;
     const ok = await task('POST', `/api/stacks/${encodeURIComponent(stack)}/actions/${action}`, service ? { service } : {});
     revalidate(`/api/stacks/${encodeURIComponent(stack)}`).catch(() => {});
     return ok;

@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { tr } from '../i18n.ts';
 
 export function Dot({ state, title }: { state: string; title?: string }) {
-  return <span className={`dot ${state}`} title={title ?? state} />;
+  return <span className={`dot ${state}`} title={tr(title ?? state)} />;
 }
 
 /** Container state + health folded into one visual state. */
@@ -54,11 +55,12 @@ export function Menu({ trigger, children, up, left }: { trigger: (open: () => vo
     if (!open || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
     const h = menu.current?.offsetHeight ?? 0;
+    const room = innerWidth - (menu.current?.offsetWidth ?? 0) - 8; // keeps a wide menu on a phone's screen
     const below = innerHeight - r.bottom - 12;
     const goUp = up ? r.top - 12 >= h || r.top > below : h > below && r.top > below;
     setPos({
       ...(goUp ? { bottom: innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
-      ...(left ? { left: r.left } : { right: innerWidth - r.right }),
+      ...(left ? { left: Math.max(8, Math.min(r.left, room)) } : { right: Math.max(8, Math.min(innerWidth - r.right, room)) }),
       maxHeight: Math.max(160, (goUp ? r.top : below) - 12), overflowY: 'auto',
     });
   }, [open, up, left]);
@@ -66,7 +68,7 @@ export function Menu({ trigger, children, up, left }: { trigger: (open: () => vo
     if (!open) { setPos(null); return; }
     const h = (e: MouseEvent) => { const t = e.target as Node; if (!ref.current?.contains(t) && !menu.current?.contains(t)) setOpen(false); };
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    const close = (e: Event) => { if (!menu.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: Event) => { if (!(e.target instanceof Node && menu.current?.contains(e.target))) setOpen(false); }; // on resize the target is the window
     document.addEventListener('mousedown', h);
     document.addEventListener('keydown', k);
     window.addEventListener('scroll', close, true);

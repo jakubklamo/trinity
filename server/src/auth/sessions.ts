@@ -106,6 +106,16 @@ export function requireEnvAccess(req: FastifyRequest) {
   if (!isElevated(req)) fail(403, 'Confirm your password to continue', 'ELEVATION_REQUIRED');
 }
 
+/** Changing how an account signs in needs the password again, except while the account is being set up. */
+export function requireFresh(req: FastifyRequest) {
+  const u = req.user!;
+  const st = setupState(u);
+  if (st.changePassword || st.enrollMfa || isElevated(req)) return;
+  // shortcut: an account made by single sign-on without an authenticator app has nothing to type here; let it confirm with a passkey if that is ever needed
+  if (u.oidc_sub && !u.totp_secret) return;
+  fail(403, 'Confirm your password to continue', 'ELEVATION_REQUIRED');
+}
+
 export function pruneSessions() {
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
 }

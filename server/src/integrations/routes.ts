@@ -42,7 +42,7 @@ const body = z.object({ type: z.string(), name: z.string().min(1).max(60), url: 
 
 export default async function integrationRoutes(app: FastifyInstance) {
   app.get('/api/integrations/types', viewer, async () =>
-    Object.entries(ADAPTERS).map(([id, a]) => ({ id, label: a.label, widget: a.widget, icon: a.icon, fields: a.fields, actions: ACTIONS[id]?.list ?? [] })));
+    Object.entries(ADAPTERS).map(([id, a]) => ({ id, label: a.label, widget: a.widget, icon: a.icon, url: a.url, fields: a.fields, actions: ACTIONS[id]?.list ?? [] })));
 
   app.get('/api/integrations', viewer, async (req) =>
     (db.prepare('SELECT * FROM integrations ORDER BY name').all() as unknown as Row[]).map((r) => publicView(r, req.user!.role === 'admin')));

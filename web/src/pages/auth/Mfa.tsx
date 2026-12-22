@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { Copy, Download, KeyRound } from 'lucide-react';
 import { api } from '../../api.ts';
+import { useAuth } from '../../auth.tsx';
 import { useToast } from '../../ui/Feedback.tsx';
 import { Spinner } from '../../ui/Bits.tsx';
 
@@ -22,7 +23,10 @@ export function TotpSetup({ onDone, onCancel }: { onDone: (codes?: string[]) => 
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.post<{ secret: string; qr: string; url: string }>('/api/account/totp/setup').then(setSetup).catch((e) => setErr(e.message)); }, []);
+  const { confirmed } = useAuth();
+  useEffect(() => {
+    confirmed(() => api.post<{ secret: string; qr: string; url: string }>('/api/account/totp/setup')).then((s) => (s ? setSetup(s) : setErr('Confirm your password to set this up.'))).catch((e) => setErr(e.message));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (c = code) => {
     setBusy(true); setErr('');
     try { const r = await api.post<{ recoveryCodes?: string[] }>('/api/account/totp/enable', { code: c }); onDone(r.recoveryCodes); }
@@ -52,10 +56,13 @@ export function PasskeyAdd({ onDone, onCancel }: { onDone: (codes?: string[]) =>
   const [name, setName] = useState(() => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? 'Apple device' : /Android/.test(navigator.userAgent) ? 'Android phone' : /Windows/.test(navigator.userAgent) ? 'Windows Hello' : 'Passkey'));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const { confirmed } = useAuth();
   const go = async () => {
     setBusy(true); setErr('');
     try {
-      const { flowId, options } = await api.post<{ flowId: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/api/account/passkeys/options');
+      const flow = await confirmed(() => api.post<{ flowId: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('/api/account/passkeys/options'));
+      if (!flow) return;
+      const { flowId, options } = flow;
       const response = await startRegistration({ optionsJSON: options });
       const r = await api.post<{ recoveryCodes?: string[] }>('/api/account/passkeys/verify', { flowId, response, name });
       onDone(r.recoveryCodes);

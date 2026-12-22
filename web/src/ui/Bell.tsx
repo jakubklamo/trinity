@@ -6,6 +6,7 @@ import { api, revalidate } from '../api.ts';
 import { Menu, Dot } from './Bits.tsx';
 import { useToast } from './Feedback.tsx';
 import { ago } from '../format.ts';
+import { tr } from '../i18n.ts';
 
 interface Note { id: number; ts: number; event: string; level: 'info' | 'success' | 'warning' | 'error'; title: string; body: string | null; link: string | null }
 const dot = { info: 'stopped', success: 'running', warning: 'partial', error: 'error' } as const;
@@ -44,7 +45,7 @@ export default function Bell() {
           <button key={n.id} className="menu-item" onClick={() => n.link && nav(n.link)} style={n.id > seen ? { color: 'var(--fg)' } : undefined}>
             <Dot state={dot[n.level]} />
             <span className="grow" style={{ minWidth: 0 }}>
-              <b style={{ fontWeight: 500 }}>{n.title}</b>{n.body && <p>{n.body}</p>}
+              <b style={{ fontWeight: 500 }}>{tr(n.title)}</b>{n.body && <p>{tr(n.body)}</p>}
               <span className="dim" style={{ fontSize: 11 }}>{ago(n.ts)} · {n.event}</span>
             </span>
           </button>

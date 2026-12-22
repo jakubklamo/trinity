@@ -1,6 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router';
-import { Rocket, Save, KeyRound, FolderTree, Terminal } from 'lucide-react';
+import { Rocket, Save, KeyRound, FolderTree, Terminal, GitBranch } from 'lucide-react';
+import { useTask } from '../../ui/Tasks.tsx';
+import { GitFields, type GitSource } from './GitTab.tsx';
+import type { Stack } from '../../types.ts';
 import { parseDockerRun, toCompose } from './dockerRun.ts';
 import { useApi } from '../../hooks.ts';
 import { api, revalidate } from '../../api.ts';
@@ -30,6 +33,7 @@ export default function NewStack() {
   const [folder, setFolder] = useState('');
   const [newFolder, setNewFolder] = useState(false);
   const [fromRun, setFromRun] = useState(false);
+  const [fromGit, setFromGit] = useState(false);
   const { data: loc } = useApi<{ root: string; folders: string[] }>('/api/stacks/folders');
   const { me, elevate } = useAuth();
   const toast = useToast();
@@ -55,6 +59,7 @@ export default function NewStack() {
       <BackButton to="/docker" label="Stacks" />
       <div className="page-head">
         <div className="grow"><div className="label">Docker</div><h1>New stack</h1><p>Creates a folder in the stacks directory with a compose.yaml.</p></div>
+        <button className="btn" onClick={() => setFromGit(true)}><GitBranch />From Git</button>
         <AsyncButton className="btn" disabled={!valid} onClick={() => create(false)}><Save />Create</AsyncButton>
         <AsyncButton className="btn primary" disabled={!valid} onClick={() => create(true)}><Rocket />Create & deploy</AsyncButton>
       </div>
@@ -80,6 +85,7 @@ export default function NewStack() {
           </div>
           <small className="mono" style={!folderOk ? { color: 'var(--danger)' } : undefined}>{folderOk ? target : 'Up to 3 folder levels of letters, digits, “-”, “_” or “.”'}</small>
         </div>
+        {fromGit && <FromGit folders={loc?.folders ?? []} onClose={() => setFromGit(false)} />}
         {fromRun && <FromRun onClose={() => setFromRun(false)} onDone={(yaml, n) => { setCompose(yaml); if (!name) setName(n); setFromRun(false); }} />}
         <div className="editor">
           <div className="editor-bar"><span className="mono">compose.yaml</span><span className="grow" /><button className="btn sm ghost" onClick={() => setFromRun(true)}><Terminal />From docker run</button></div>
@@ -95,6 +101,39 @@ export default function NewStack() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** A stack (or a whole folder of them) from a Git repository. */
+function FromGit({ folders, onClose }: { folders: string[]; onClose: () => void }) {
+  const [src, setSrc] = useState<GitSource>({ url: '', branch: '', token: '', insecure: false });
+  const [typed, setTyped] = useState<string | null>(null);
+  const [parent, setParent] = useState('');
+  const task = useTask();
+  const toast = useToast();
+  const nav = useNavigate();
+  const guess = (src.url.replace(/\/+$/, '').split('/').pop() ?? '').replace(/\.git$/, '').toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
+  const name = typed ?? guess;
+  const folder = parent ? `${parent}/${name}` : name;
+  return (
+    <Modal wide title="New stack from Git" onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <AsyncButton className="btn primary" disabled={!name || !/^https?:\/\/[^\s@/]+\/\S+$/.test(src.url)} onClick={async () => {
+        try {
+          if (!(await task('POST', '/api/stacks-bulk/clone', { ...src, folder }))) return;
+          const { stacks } = await revalidate<{ stacks: Stack[] }>('/api/stacks');
+          const inside = stacks.filter((s) => s.git && s.dir && `${s.dir.replace(/\\/g, '/')}/`.includes(`/${folder}/`));
+          onClose();
+          nav(inside.length === 1 ? `/docker/stacks/${inside[0].name}` : '/docker');
+        } catch (e) { toast.error(e); }
+      }}><GitBranch />Clone</AsyncButton></>}>
+      <p className="muted" style={{ margin: 0 }}>Copies the repository into the stacks folder. Every folder with a compose file becomes a stack. Nothing is started: check it and its .env first.</p>
+      <GitFields value={src} onChange={setSrc} />
+      <div className="grid cols-2">
+        <label className="field"><span>In</span><select className="input" value={parent} onChange={(e) => setParent(e.target.value)}><option value="">Stacks folder (top level)</option>{folders.map((f) => <option key={f} value={f}>{f}/</option>)}</select></label>
+        <label className="field"><span>Folder name</span><input className="input mono" value={name} onChange={(e) => setTyped(e.target.value)} /></label>
+      </div>
+    </Modal>
   );
 }
 

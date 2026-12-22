@@ -121,9 +121,9 @@ export default async function iconRoutes(app: FastifyInstance) {
     const id = (req.params as { id: string }).id;
     if (!/^[\w-]{1,40}$/.test(id)) fail(400, 'bad id');
     const fmt = (req.query as { format?: string }).format;
-    for (const ext of fmt === 'png' ? ['png', 'webp', 'jpeg'] : ['png', 'webp', 'jpeg', 'svg']) {
+    for (const ext of fmt === 'png' ? ['png', 'webp', 'jpeg'] : ['svg', 'png', 'webp', 'jpeg']) {
       const p = join(customDir(), `${id}.${ext}`);
-      if (existsSync(p)) return reply.type(TYPES[ext]).header('cache-control', 'public, max-age=31536000, immutable').send(await readFile(p));
+      if (existsSync(p)) return reply.type(TYPES[ext]).header('cache-control', 'public, max-age=31536000, immutable').header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox").send(await readFile(p));
     }
     fail(404, 'icon not found');
   });

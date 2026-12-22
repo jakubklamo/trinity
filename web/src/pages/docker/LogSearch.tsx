@@ -6,6 +6,7 @@ import { useApi } from '../../hooks.ts';
 import { useAuth } from '../../auth.tsx';
 import { useToast, Modal } from '../../ui/Feedback.tsx';
 import { AsyncButton, Switch, Spinner } from '../../ui/Bits.tsx';
+import { locale } from '../../i18n.ts';
 
 interface Hit { container: string; id: string; stack?: string; ts: string; line: string }
 interface Result { total: number; counts: Record<string, number>; hits: Hit[]; containers: number }
@@ -47,7 +48,7 @@ export default function LogSearch() {
       {busy ? <div className="card card-body row" style={{ justifyContent: 'center' }}><Spinner /></div> : res && (
         <div className="card">
           <div className="card-head wrap">
-            <ScrollText width={16} /><h3 className="grow">{res.total ? `${res.total.toLocaleString()} lines in ${Object.keys(res.counts).length} of ${res.containers} containers` : `Nothing in ${res.containers} containers`}</h3>
+            <ScrollText width={16} /><h3 className="grow">{res.total ? `${res.total.toLocaleString(locale)} lines in ${Object.keys(res.counts).length} of ${res.containers} containers` : `Nothing in ${res.containers} containers`}</h3>
             {Object.entries(res.counts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => (
               <button key={c} className={`pill${only === c ? ' solid' : ''}`} style={{ cursor: 'pointer' }} onClick={() => setOnly(only === c ? null : c)}>{c} · {n}</button>
             ))}

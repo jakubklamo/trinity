@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { tr } from '../../i18n.ts';
 import { Link, NavLink, useNavigate, useParams } from 'react-router';
-import { MoreHorizontal, Activity, ScrollText, FileCode2, KeyRound, History, Lock, Save, Rocket, CheckCircle2, Trash2, Camera, RotateCcw, Eye, FileText, ExternalLink, ShieldCheck, ArrowUpCircle, Copy, Plug, Gauge } from 'lucide-react';
+import { MoreHorizontal, Activity, ScrollText, FileCode2, KeyRound, History, Lock, Save, Rocket, CheckCircle2, Trash2, Camera, RotateCcw, Eye, FileText, ExternalLink, ShieldCheck, ArrowUpCircle, Copy, Plug, Gauge, GitBranch, GitCompare, ArrowRightLeft, Wrench } from 'lucide-react';
 import { api, revalidate, ApiError } from '../../api.ts';
 import { currentHost } from '../../host.ts';
 import { useApi, useLive } from '../../hooks.ts';
@@ -14,6 +15,11 @@ import type { Snapshot, Stack } from '../../types.ts';
 import { useStacksMount, mountWarning, MountBanner } from './mount.tsx';
 import LimitsCard from './LimitsCard.tsx';
 import { STACK_ACTIONS, useStackAction, statusLabel, PortLinks, allowed, type StackAction } from './actions.tsx';
+import { MaintenanceDialog } from '../../ui/Maintenance.tsx';
+import { Diff } from '../../ui/Diff.tsx';
+import { diffLines } from '../../diff.ts';
+const GitTab = lazy(() => import('./GitTab.tsx'));
+const MoveStack = lazy(() => import('./MoveStack.tsx'));
 const ChangelogModal = lazy(() => import('../../ui/Changelog.tsx'));
 
 const Editor = lazy(() => import('../../ui/Editor.tsx'));
@@ -31,6 +37,9 @@ export default function StackPage() {
   const dialog = useDialog();
   const task = useTask();
   const nav = useNavigate();
+  const { data: hosts } = useApi<{ hosts: unknown[] }>('/api/hosts');
+  const [move, setMove] = useState(false);
+  const [work, setWork] = useState(false);
 
   if (error?.status === 404) return <div className="page"><Empty icon={<Activity />}>Stack “{name}” not found. <Link className="port" to="/docker">Back to stacks</Link></Empty></div>;
 
@@ -49,6 +58,7 @@ export default function StackPage() {
     { id: 'env', label: '.env', icon: KeyRound, show: can('operator') },
     { id: 'limits', label: 'Limits', icon: Gauge, show: true },
     { id: 'snapshots', label: 'Snapshots', icon: History, show: can('operator') },
+    { id: 'git', label: 'Git', icon: GitBranch, show: can('operator') && (!!s?.managed || !!s?.git) },
   ].filter((t) => t.show);
 
   return (
@@ -59,6 +69,7 @@ export default function StackPage() {
           <div className="label row" style={{ gap: 8 }}>Stack {s?.folder ? <span className="dim">in {s.folder}</span> : null}{s && !s.managed && <span className="pill"><ExternalLink width={11} />external</span>}
             {s?.self && <span className="pill" title="Trinity runs in this stack: it can be updated and restarted, not stopped."><ShieldCheck width={11} />Trinity</span>}
             {!!s?.updates && <span className="pill update"><ArrowUpCircle width={11} />{s.updates} update{s.updates > 1 ? 's' : ''} available</span>}
+            {!!s?.git?.behind && <Link className="pill update" to={`/docker/stacks/${name}/git`}><GitBranch width={11} />{s.git.behind} new commit{s.git.behind > 1 ? 's' : ''}</Link>}
           </div>
           <h1 className="row" style={{ gap: 14 }}>{s ? <Dot state={s.status} /> : <span className="sk" style={{ width: 9, height: 9, borderRadius: 9 }} />}{name}</h1>
           <p className="mono dim" style={{ fontSize: 12 }}>{s ? `${statusLabel[s.status]} · ${s.dir ?? 'files not reachable'}` : ' '}</p>
@@ -73,13 +84,16 @@ export default function StackPage() {
             <button className="btn primary" onClick={() => runAction(name, 'update')} disabled={!s.composeFile}><STACK_ACTIONS.update.icon />Update & start</button>
             <Menu trigger={(t) => <button className="btn icon" onClick={t} aria-label="More"><MoreHorizontal /></button>}>
               {(['pull', 'recreate', 'down'] as StackAction[]).filter((a) => allowed(s, a)).map((a) => { const A = STACK_ACTIONS[a]; return <button key={a} onClick={() => runAction(name, a)} disabled={!s.composeFile}><A.icon />{A.label}</button>; })}
-              {me!.user.role === 'admin' && s.managed && !s.self && <><div className="sep" /><button onClick={del}><Trash2 />Delete stack…</button></>}
+              {can('operator') && currentHost() === 'local' && <><div className="sep" /><button onClick={() => setWork(true)}><Wrench />Maintenance…</button></>}
+              {me!.user.role === 'admin' && s.managed && !s.self && <><div className="sep" />{!!hosts?.hosts.length && <button onClick={() => setMove(true)}><ArrowRightLeft />Move to another server…</button>}<button onClick={del}><Trash2 />Delete stack…</button></>}
             </Menu>
           </div>
         )}
       </div>
 
       <MountBanner />
+      {work && <MaintenanceDialog stacks={[name]} onClose={() => setWork(false)} />}
+      {move && <Suspense fallback={null}><MoveStack name={name} onClose={() => setMove(false)} /></Suspense>}
       <div className="tabs">
         {tabs.map((t) => (
           <NavLink key={t.id} to={`/docker/stacks/${name}${t.id === 'overview' ? '' : `/${t.id}`}`} end className={tab === t.id ? 'active' : ''}><t.icon />{t.label}</NavLink>
@@ -92,6 +106,7 @@ export default function StackPage() {
         {tab === 'compose' && <ComposeTab name={name} onSaved={reload} />}
         {tab === 'env' && <EnvTab name={name} />}
         {tab === 'snapshots' && <SnapshotsTab name={name} />}
+        {tab === 'git' && <Suspense fallback={<Skeleton lines={5} />}><GitTab name={name} /></Suspense>}
         {tab === 'limits' && (s?.containers.length
           ? s.containers.map((c, i) => <LimitsCard key={c.id} id={c.id} title={c.service ?? c.name} help={i === 0} />)
           : <div className="card"><Empty icon={<Gauge />}>Limits are set per service once the stack has run. Start it, or set them for every service when deploying from Apps.</Empty></div>)}
@@ -114,7 +129,7 @@ function Overview({ s, onAction }: { s?: Stack; onAction: (a: StackAction, svc?:
     {stuck.length > 0 && (
       <div className="note-box row wrap" style={{ marginBottom: 14, gap: 12 }}>
         <span className="dot error" />
-        <span className="grow">{stuck.map((c) => c.service ?? c.name).join(', ')} {stuck.length > 1 ? 'are' : 'is'} {stuck.some((c) => c.state === 'restarting') ? 'restarting in a loop' : 'unhealthy'}. Check the logs; recreating the stack (down + up) often clears a stuck state.</span>
+        <span className="grow"><b>{stuck.map((c) => c.service ?? c.name).join(', ')}</b>: {stuck.some((c) => c.state === 'restarting') ? 'restarting in a loop.' : 'the health check fails.'} <span>Check the logs; recreating the stack (down + up) often clears a stuck state.</span></span>
         {can('operator') && <button className="btn sm" onClick={() => onAction('recreate')}><STACK_ACTIONS.recreate.icon />Recreate stack</button>}
       </div>
     )}
@@ -258,6 +273,38 @@ function EnvTab({ name }: { name: string }) {
   );
 }
 
+interface Comparison { files: { name: string; before: string | null; after: string | null; secret?: boolean }[]; images: { service: string; before: { ref: string; id: string }; after: { ref: string; id: string } | null }[] }
+
+/** What changed since a snapshot, or between two of them. */
+function Compare({ path, snap, all, onClose }: { path: string; snap: Snapshot; all: Snapshot[]; onClose: () => void }) {
+  const [to, setTo] = useState('');
+  const [env, setEnv] = useState(false);
+  const { me, elevate } = useAuth();
+  const { data, error } = useApi<Comparison>(`${path}/${snap.id}/compare?to=${to}${env ? '&env=1' : ''}`);
+  const label = (x: Snapshot) => `${dateTime(x.createdAt)}${x.note ? ` · ${x.note}` : ''}`;
+  const short = (i: { ref: string; id: string }) => `${i.ref} @ ${i.id.replace('sha256:', '').slice(0, 12)}`;
+  return (
+    <Modal wide title={`Since ${dateTime(snap.createdAt)}`} onClose={onClose}>
+      <label className="field"><span>Compare with</span><select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
+        <option value="">The stack as it is now</option>
+        {all.filter((x) => x.id !== snap.id).map((x) => <option key={x.id} value={x.id}>{label(x)}</option>)}
+      </select></label>
+      {error ? <div className="error-box">{error.message}</div> : !data ? <Skeleton lines={6} /> : <>
+        {!data.files.length && !data.images.length && <div className="note-box">Nothing changed.</div>}
+        {data.images.length > 0 && <div className="col" style={{ gap: 6 }}><b style={{ fontWeight: 500 }}>Images</b>
+          <div className="diff mono">{data.images.map((i) => <div key={i.service}><div className="del"><i>-</i>{i.service}: {short(i.before)}</div>{i.after && <div className="add"><i>+</i>{i.service}: {short(i.after)}</div>}</div>)}</div></div>}
+        {data.files.map((f) => (
+          <div key={f.name} className="col" style={{ gap: 6 }}>
+            <b className="mono" style={{ fontWeight: 500, fontSize: 13 }}>{f.name}{f.secret ? null : f.before === null ? <span className="pill" style={{ marginLeft: 8 }}>new</span> : f.after === null ? <span className="pill" style={{ marginLeft: 8 }}>removed</span> : null}</b>
+            {f.secret ? <div className="row dim" style={{ gap: 10, fontSize: 12.5 }}><Lock width={14} />Secrets changed.{me!.user.envAccess && <button className="btn sm" onClick={async () => { if (await elevate()) setEnv(true); }}><KeyRound />Show</button>}</div>
+              : <Diff lines={diffLines(f.before ?? '', f.after ?? '')} />}
+          </div>
+        ))}
+      </>}
+    </Modal>
+  );
+}
+
 function SnapshotsTab({ name }: { name: string }) {
   const mount = useStacksMount();
   const path = `/api/stacks/${encodeURIComponent(name)}/snapshots`;
@@ -267,6 +314,7 @@ function SnapshotsTab({ name }: { name: string }) {
   const task = useTask();
   const { elevate } = useAuth();
   const [view, setView] = useState<{ snap: Snapshot; file: string; content: string } | null>(null);
+  const [compare, setCompare] = useState<Snapshot | null>(null);
 
   const create = async () => {
     const note = await dialog.prompt('New snapshot', { label: 'Note (optional)', placeholder: 'e.g. before upgrading to v2' }, { body: 'Saves the compose file, .env and other top-level files, and pins the images running now so you can roll back to them.', confirm: 'Take snapshot' });
@@ -304,10 +352,11 @@ function SnapshotsTab({ name }: { name: string }) {
           {data.map((s) => (
             <div key={s.id} className={`card tl-item ${s.kind}`}>
               <div className="row wrap">
-                <b style={{ fontWeight: 500 }}>{s.note || (s.kind === 'manual' ? 'Manual snapshot' : 'Automatic snapshot')}</b>
-                <span className={`pill${s.kind === 'manual' ? ' solid' : ''}`}>{s.kind}</span>
+                <b style={{ fontWeight: 500 }}>{tr(s.note ?? '') || (s.kind === 'manual' ? 'Manual snapshot' : 'Automatic snapshot')}</b>
+                <span className={`pill${s.kind === 'manual' ? ' solid' : ''}`}>{tr(s.kind)}</span>
                 <span className="dim" style={{ fontSize: 12 }} title={dateTime(s.createdAt)}>{ago(s.createdAt)}{s.createdBy ? ` · ${s.createdBy}` : ''} · {bytes(s.size)}</span>
                 <span className="grow" />
+                <button className="btn sm" onClick={() => setCompare(s)}><GitCompare />Compare</button>
                 <button className="btn sm" onClick={() => restore(s)}><RotateCcw />Roll back</button>
                 <button className="btn sm ghost icon" title="Delete" onClick={() => remove(s)}><Trash2 /></button>
               </div>
@@ -323,6 +372,7 @@ function SnapshotsTab({ name }: { name: string }) {
           ))}
         </div>
       )}
+      {compare && <Compare path={path} snap={compare} all={data ?? []} onClose={() => setCompare(null)} />}
       {view && (
         <Modal wide title={<span className="row"><Eye width={16} />{view.file}<span className="dim" style={{ fontSize: 12 }}>· {dateTime(view.snap.createdAt)}</span></span>} onClose={() => setView(null)}>
           <div className="editor"><Suspense fallback={<Skeleton lines={10} />}><Editor readOnly value={view.content} lang={view.file.endsWith('.env') ? 'env' : 'yaml'} /></Suspense></div>

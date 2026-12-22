@@ -7,6 +7,7 @@ import { useApi } from '../../hooks.ts';
 import { speed, eta } from '../../format.ts';
 import { AppIcon, Latency } from './Tiles.tsx';
 import type { Tile } from '../../types.ts';
+import { locale, tr } from '../../i18n.ts';
 
 export interface ActionDef { id: string; label: string; confirm?: string; param?: 'entity' }
 export interface IntegrationInfo { id: number; type: string; name: string; widget: 'downloads' | 'media' | 'arr' | 'dns' | 'stats'; icon: string; label: string; actions: ActionDef[] }
@@ -18,7 +19,7 @@ interface Media { sessions: { user: string; title: string; subtitle?: string; pr
 interface Arr { queue: { title: string; progress: number; status: string; timeleft?: string }[]; upcoming: { title: string; subtitle?: string; date: string; hasFile: boolean }[] }
 interface Dns { total: number; blocked: number; percent: number; domains?: number; clients?: number; enabled: boolean }
 
-const n = (v?: number) => (v ?? 0).toLocaleString();
+const n = (v?: number) => (v ?? 0).toLocaleString(locale);
 const Bar = ({ v }: { v: number }) => <div className="wbar"><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></div>;
 
 export function IntegrationTile({ t }: { t: Tile }) {
@@ -124,7 +125,7 @@ export function IntegrationTile({ t }: { t: Tile }) {
             {tall && d.upcoming.slice(0, 8).map((u, i) => (
               <div key={`u${i}`} className="row" style={{ gap: 8, fontSize: 12.5 }}>
                 <span className="ellipsis grow">{u.title}{u.subtitle && <span className="dim"> · {u.subtitle}</span>}</span>
-                <span className="dim mono" style={{ fontSize: 11 }}>{u.hasFile ? '✓' : u.date ? new Date(u.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</span>
+                <span className="dim mono" style={{ fontSize: 11 }}>{u.hasFile ? '✓' : u.date ? new Date(u.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : ''}</span>
               </div>
             ))}
             {!d.queue.length && (!tall || !d.upcoming.length) && <span className="dim">Queue is empty</span>}
@@ -152,7 +153,7 @@ export function IntegrationTile({ t }: { t: Tile }) {
         <div className="widget">
           {head()}
           {d.stats && d.stats.length > 0 && (
-            <div className="wstats">{d.stats.map((s, i) => <div key={i} className="stat" title={s.hint}><b>{s.value}</b><span>{s.label}</span></div>)}</div>
+            <div className="wstats">{d.stats.map((s, i) => <div key={i} className="stat" title={s.hint}><b>{s.value}</b><span>{tr(s.label)}</span></div>)}</div>
           )}
           {(tall || !d.stats?.length) && d.items && (
             <div className="wlist">

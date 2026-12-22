@@ -5,9 +5,10 @@ import { useApi } from '../../hooks.ts';
 import { useDialog, useToast, Modal } from '../../ui/Feedback.tsx';
 import { AsyncButton, Skeleton, Empty } from '../../ui/Bits.tsx';
 import { AppIcon } from '../dashboard/Tiles.tsx';
+import { tr } from '../../i18n.ts';
 
 interface Field { key: string; label: string; type?: 'text' | 'password' | 'textarea'; required?: boolean; help?: string }
-interface Type { id: string; label: string; widget: string; icon: string; fields: Field[] }
+interface Type { id: string; label: string; widget: string; icon: string; url?: string; fields: Field[] }
 interface Detected { type: string; container: string; stack?: string; url: string; config: Record<string, string>; added: boolean }
 interface Item { id: number; type: string; name: string; label: string; icon: string; widget: string; url?: string; config?: Record<string, string> }
 
@@ -47,7 +48,7 @@ export default function Integrations() {
       <div className="card">
         <div className="card-head"><Plug width={16} /><h3 className="grow">Services</h3><button className="btn sm primary" onClick={() => setEdit({})}><Plus />Add integration</button></div>
         {!list ? <div className="card-body"><Skeleton lines={3} /></div> : list.length === 0 ? (
-          <Empty icon={<Plug />}>Nothing connected yet. More than 40 services are supported, and “Custom JSON API” shows values from anything else with a JSON endpoint. Services can run on any server: Trinity reaches them by URL.</Empty>
+          <Empty icon={<Plug />}>Nothing connected yet. More than 80 services are supported, and “Custom JSON API” shows values from anything else with a JSON endpoint. Services can run on any server: Trinity reaches them by URL.</Empty>
         ) : (
           <table className="table"><tbody>{list.map((i) => (
             <tr key={i.id}>
@@ -88,7 +89,7 @@ function Editor({ types, item, onClose, onSaved }: { types: Type[]; item: Partia
         <div className="choice" style={{ gridTemplateColumns: '1fr 1fr', maxHeight: '60vh', overflow: 'auto' }}>
           {!shown.length && <span className="dim" style={{ fontSize: 13 }}>Nothing matches. “Custom JSON API” works with anything that has a JSON endpoint.</span>}
           {shown.map((t) => (
-            <button key={t.id} onClick={() => { setType(t.id); setName(t.label); }}>
+            <button key={t.id} onClick={() => { setType(t.id); setName(t.label); if (t.url) setUrl(t.url); }}>
               <AppIcon icon={t.icon} title={t.label} /><div><b>{t.label}</b><small>{WIDGET[t.widget]}</small></div>
             </button>
           ))}
@@ -115,14 +116,14 @@ function Editor({ types, item, onClose, onSaved }: { types: Type[]; item: Partia
       </>}>
       {!item.id && item.url && <div className="note-box" style={{ fontSize: 12.5 }}>Filled in from the running container{cfg.apiKey ? ', including the API key from its config file' : ''}. Test the connection, then save.</div>}
       <label className="field"><span>Name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field"><span>URL</span><input className="input mono" placeholder="http://192.168.1.10:8080" value={url} onChange={(e) => { setUrl(e.target.value); setTested(false); }} />
-        <small>As Trinity's server reaches it (container name, LAN IP or domain). Self-signed HTTPS is fine.</small></label>
+      {!def.url && <label className="field"><span>URL</span><input className="input mono" placeholder="http://192.168.1.10:8080" value={url} onChange={(e) => { setUrl(e.target.value); setTested(false); }} />
+        <small>As Trinity's server reaches it (container name, LAN IP or domain). Self-signed HTTPS is fine.</small></label>}
       {def.fields.map((f) => (
-        <label key={f.key} className="field"><span>{f.label}{f.required ? '' : <span className="dim"> (optional)</span>}</span>
+        <label key={f.key} className="field"><span>{tr(f.label)}{f.required ? '' : <span className="dim"> (optional)</span>}</span>
           {f.type === 'textarea'
             ? <textarea className="input mono" rows={4} value={cfg[f.key] ?? ''} onChange={(e) => { setCfg({ ...cfg, [f.key]: e.target.value }); setTested(false); }} />
             : <input className="input" type={f.type === 'password' ? 'password' : 'text'} autoComplete="off" value={cfg[f.key] ?? ''} onChange={(e) => { setCfg({ ...cfg, [f.key]: e.target.value }); setTested(false); }} />}
-          {f.help && <small>{f.help}</small>}
+          {f.help && <small>{tr(f.help)}</small>}
         </label>
       ))}
     </Modal>

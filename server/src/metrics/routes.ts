@@ -7,7 +7,7 @@ import { query, containerOverview, getLimits, topContainers } from './collector.
 export default async function metricsRoutes(app: FastifyInstance) {
   app.get('/api/metrics', { preHandler: requireAuth() }, async (req) => {
     const q = req.query as { keys?: string; range?: string };
-    const keys = (q.keys ?? 'host.cpu,host.mem').split(',').filter((k) => /^(host|ct)\.[\w.:-]+$/.test(k));
+    const keys = (q.keys ?? 'host.cpu,host.mem').split(',').filter((k) => /^(host|ct|ups)\.[\w.:-]+$/.test(k));
     return query(keys, q.range ?? '24h');
   });
   app.get('/api/metrics/containers', { preHandler: requireAuth({ docker: true }) }, async () => containerOverview());

@@ -26,7 +26,7 @@ function repoOf(ref: string, labels: Record<string, string>) {
 const ver = (s: string | null | undefined) => (s ?? '').replace(/^[^\d]*/, '').replace(/^(\d+(?:\.\d+)*).*$/, '$1');
 const majorOf = (s: string | null | undefined) => { const m = /^(\d+)/.exec(ver(s)); return m ? Number(m[1]) : null; };
 
-async function releases(repo: string): Promise<Release[]> {
+export async function releases(repo: string): Promise<Release[]> {
   const c = cache.get(repo);
   if (c && c.at > Date.now() - 6 * 3_600_000) return c.releases;
   const r = await http(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, timeout: 8000 });

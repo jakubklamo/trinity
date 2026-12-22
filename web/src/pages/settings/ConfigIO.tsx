@@ -4,6 +4,8 @@ import { api } from '../../api.ts';
 import { useAuth } from '../../auth.tsx';
 import { useToast, Modal } from '../../ui/Feedback.tsx';
 import { AsyncButton } from '../../ui/Bits.tsx';
+import ImportTools from './ImportTools.tsx';
+import { locale } from '../../i18n.ts';
 
 const SECTIONS: [string, string][] = [['boards', 'Dashboards'], ['integrations', 'Integrations'], ['monitors', 'Monitors'], ['status_pages', 'Status pages'], ['notification_channels', 'Notification channels'], ['schedules', 'Schedules'], ['backup_repos', 'Backup repositories'], ['templates', 'App templates'], ['hosts', 'Docker servers'], ['settings', 'Settings (limits, alerts, DNS, SSO…)']];
 
@@ -14,6 +16,7 @@ export default function ConfigIO() {
   const file = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [only, setOnly] = useState<string[]>([]);
+  const [tools, setTools] = useState(false);
   const count = (k: string) => (k === 'settings' ? Object.keys((data?.settings as object) ?? {}).length : ((data?.[k] as unknown[]) ?? []).length);
   return (
     <div className="card">
@@ -24,6 +27,7 @@ export default function ConfigIO() {
           <a className="btn" href="/api/config/export"><FileDown />Export</a>
           <AsyncButton className="btn" onClick={async () => { if (await elevate()) location.href = '/api/config/export?secrets=1'; }}><KeyRound />Export with secrets</AsyncButton>
           <button className="btn" onClick={() => file.current?.click()}><FileUp />Import…</button>
+          <button className="btn" onClick={() => setTools(true)}><FileUp />From another tool</button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
@@ -36,6 +40,7 @@ export default function ConfigIO() {
           }} />
         </div>
       </div>
+      {tools && <ImportTools onClose={() => setTools(false)} />}
       {data && (
         <Modal title="Import configuration" onClose={() => setData(null)} footer={<>
           <span className="grow" /><button className="btn ghost" onClick={() => setData(null)}>Cancel</button>
@@ -48,7 +53,7 @@ export default function ConfigIO() {
             } catch (err) { toast.error(err); }
           }}>Import</AsyncButton>
         </>}>
-          <span className="dim" style={{ fontSize: 12.5 }}>From Trinity {String(data.trinity)}, exported {new Date(String(data.exportedAt)).toLocaleString()}{data.secrets ? ', with secrets' : ', without secrets (fill in passwords and tokens afterwards; backup repositories and servers without them are skipped)'}. Items are added next to what you already have.</span>
+          <span className="dim" style={{ fontSize: 12.5 }}>From Trinity {String(data.trinity)}, exported {new Date(String(data.exportedAt)).toLocaleString(locale)}{data.secrets ? ', with secrets' : ', without secrets (fill in passwords and tokens afterwards; backup repositories and servers without them are skipped)'}. Items are added next to what you already have.</span>
           <div className="col" style={{ gap: 6 }}>{SECTIONS.map(([k, label]) => (
             <label key={k} className="row" style={{ gap: 8, opacity: count(k) ? 1 : 0.4 }}>
               <input type="checkbox" disabled={!count(k)} checked={only.includes(k)} onChange={(e) => setOnly(e.target.checked ? [...only, k] : only.filter((x) => x !== k))} />

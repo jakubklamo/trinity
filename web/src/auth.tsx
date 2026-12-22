@@ -14,6 +14,8 @@ interface AuthState {
   docker: boolean;
   /** Asks for the password if needed, so .env and similar can be opened. Returns false if cancelled. */
   elevate: () => Promise<boolean>;
+  /** Runs a request; when the server wants the password first, asks for it and tries again. Undefined if cancelled. */
+  confirmed: <T,>(fn: () => Promise<T>) => Promise<T | undefined>;
 }
 const Ctx = createContext<AuthState>(null!);
 export const useAuth = () => useContext(Ctx);
@@ -52,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (elevatedUntil.current > Date.now() + 5000) return true;
     for (;;) {
       const pw = await dialog.prompt('Confirm it is you', { label: me?.user.sso ? 'Password or 2FA code' : 'Password', type: 'password' }, {
-        body: 'Sensitive values such as .env files are protected. Enter your password to unlock them for 5 minutes.', confirm: 'Unlock',
+        body: 'Secrets and sign-in settings are protected. Enter your password to unlock them for 5 minutes.', confirm: 'Unlock',
       });
       if (pw === null) return false;
       try {
@@ -63,8 +65,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if ((e as ApiError).status !== 401) throw e;
       }
     }
-  }, [dialog]);
+  }, [dialog, me?.user.sso]);
+
+  const confirmed = useCallback(async <T,>(fn: () => Promise<T>) => {
+    try { return await fn(); } catch (e) {
+      if ((e as ApiError).code !== 'ELEVATION_REQUIRED') throw e;
+      elevatedUntil.current = 0;
+      return (await elevate()) ? fn() : undefined;
+    }
+  }, [elevate]);
 
   const docker = !!me?.user.dockerAccess;
-  return <Ctx.Provider value={{ me, ready, refresh, logout, can, docker, elevate }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ me, ready, refresh, logout, can, docker, elevate, confirmed }}>{children}</Ctx.Provider>;
 }

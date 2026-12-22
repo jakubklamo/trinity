@@ -12,6 +12,9 @@ export const getHost = (id: number) => db.prepare('SELECT * FROM hosts WHERE id 
 /** Everything that talks to Docker; dashboards, monitors, users and settings always stay on this server. */
 const PROXIED = /^\/api\/(stacks|stacks-bulk|containers|jobs|updates|docker|resources|backup|schedules|metrics|system|events)(\/|\?|$)/;
 
+/** The matched route (`/api/stacks/:name`), or undefined outside the API. The raw URL can spell the same route with %-escapes, so guards look at this. */
+export const apiRoute = (req: FastifyRequest) => { const r = req.routeOptions.url; return r?.startsWith('/api/') ? r : undefined; };
+
 export const hostOf = (req: FastifyRequest) => {
   // ?host= wins over the header: the dashboard asks with ?host=local whatever server the Docker pages show
   const h = (req.query as { host?: string } | undefined)?.host ?? req.headers['x-trinity-host'];
@@ -34,7 +37,7 @@ const deny = (reply: FastifyReply, status: number, error: string, code?: string)
 
 /** onRequest hook: returns the reply when the request was forwarded (or refused), undefined to handle it here. */
 export function maybeProxy(req: FastifyRequest, reply: FastifyReply) {
-  if (!PROXIED.test(req.url) || req.headers.upgrade) return;
+  if (!PROXIED.test(apiRoute(req) ?? req.url) || req.headers.upgrade) return;
   const id = hostOf(req);
   if (id === null) return;
   loadSession(req);
@@ -48,6 +51,8 @@ export function maybeProxy(req: FastifyRequest, reply: FastifyReply) {
 
   const target = new URL(req.url, host.url);
   target.searchParams.delete('host');
+  // ".." in the path must not reach other parts of the agent, nor another machine
+  if (!PROXIED.test(target.pathname) || target.host !== new URL(host.url).host) return deny(reply, 400, 'Invalid path');
   const fn = target.protocol === 'https:' ? httpsRequest : httpRequest;
   const headers: Record<string, string> = { ...callerHeaders(req, host) };
   for (const k of ['content-type', 'content-length', 'accept', 'last-event-id']) if (req.headers[k]) headers[k] = String(req.headers[k]);

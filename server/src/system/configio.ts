@@ -6,6 +6,8 @@ import { config } from '../config.ts';
 import { parse, z } from '../validate.ts';
 import { fail } from '../util.ts';
 import { requireAuth, isElevated } from '../auth/sessions.ts';
+import { isOwner } from '../auth/users.ts';
+import { maskUrl } from '../backup/restic.ts';
 
 const SECRET = /pass|secret|token|apikey|api_key|key$|private/i;
 type Row = Record<string, unknown>;
@@ -16,11 +18,11 @@ const TABLES: { name: string; cols: string[]; json: string[] }[] = [
   { name: 'integrations', cols: ['type', 'name', 'url', 'config', 'created_at'], json: ['config'] },
   { name: 'notification_channels', cols: ['type', 'name', 'config', 'events', 'enabled', 'created_at'], json: ['config', 'events'] },
   { name: 'backup_repos', cols: ['name', 'kind', 'location', 'password', 'env', 'created_at'], json: ['env'] },
-  { name: 'schedules', cols: ['name', 'cron', 'action', 'enabled', 'created_by', 'created_at'], json: ['action'] },
+  { name: 'schedules', cols: ['name', 'cron', 'action', 'enabled', 'catch_up', 'created_by', 'created_at'], json: ['action'] },
   { name: 'templates', cols: ['name', 'description', 'icon', 'compose', 'env', 'created_by', 'created_at'], json: [] },
   { name: 'hosts', cols: ['name', 'url', 'token', 'created_at'], json: [] },
 ];
-const SETTINGS = ['metric_limits', 'log_alerts', 'image_scan', 'public_url', 'update_check_hours', 'require_mfa_all', 'dns_servers', 'npm', 'oidc', 'dns_default_answer'];
+const SETTINGS = ['metric_limits', 'log_alerts', 'image_scan', 'public_url', 'update_check_hours', 'require_mfa_all', 'dns_servers', 'npm', 'oidc', 'dns_default_answer', 'digest', 'ups'];
 
 /** Blanks every value whose key looks secret, at any depth. */
 function strip(v: unknown): unknown {
@@ -37,6 +39,7 @@ function exportAll(secrets: boolean) {
       for (const j of t.json) { try { row[j] = JSON.parse(String(row[j] ?? 'null')); } catch { /* keep text */ } }
       if (!secrets) {
         if ('password' in row) row.password = '';
+        if ('location' in row) row.location = maskUrl(String(row.location));
         if ('token' in row) row.token = '';
         if ('push_token' in row) row.push_token = null;
         if (t.name === 'templates') row.env = String(row.env ?? '').replace(/=.*$/gm, '=');
@@ -49,7 +52,7 @@ function exportAll(secrets: boolean) {
   return out;
 }
 
-function importAll(data: Record<string, unknown>, only: string[]) {
+function importAll(data: Record<string, unknown>, only: string[], owner: boolean) {
   const counts: Record<string, number> = {};
   const ids: Record<string, Map<number, number>> = {};
   tx(() => {
@@ -60,6 +63,8 @@ function importAll(data: Record<string, unknown>, only: string[]) {
         // rows that cannot work without their secret are skipped instead of half imported
         if (t.name === 'backup_repos' && !r.password) continue;
         if (t.name === 'hosts' && !r.token) continue;
+        // running commands inside containers is the owner's to schedule, also through a file
+        if (t.name === 'schedules' && (r.action as { type?: string } | null)?.type === 'exec' && !owner) { counts.skipped = (counts.skipped ?? 0) + 1; continue; }
         const row: Row = { ...r };
         if (t.name === 'status_pages') {
           row.monitors = ((r.monitors as number[]) ?? []).map((m) => ids.monitors?.get(m)).filter(Boolean);
@@ -70,6 +75,8 @@ function importAll(data: Record<string, unknown>, only: string[]) {
           const d = r.data as { sections?: { tiles?: { integration?: number }[] }[] } | null;
           for (const s of d?.sections ?? []) for (const tile of s.tiles ?? []) if (tile.integration && ids.integrations?.has(tile.integration)) tile.integration = ids.integrations.get(tile.integration);
         }
+        // files exported before 1.2 do not have it
+        if (t.name === 'schedules') row.catch_up ??= (r.action as { type?: string } | null)?.type === 'backup' ? 1 : 0;
         if (t.name === 'monitors' && row.type === 'push' && !row.push_token) row.push_token = Math.random().toString(36).slice(2, 14) + Math.random().toString(36).slice(2, 14);
         const vals = t.cols.map((c) => {
           const v = row[c];
@@ -105,7 +112,7 @@ export default async function configRoutes(app: FastifyInstance) {
     needElevation(req);
     const b = parse(z.object({ data: z.record(z.string(), z.unknown()), only: z.array(z.string()).max(20) }), req.body);
     if (b.data.kind !== 'trinity-config') fail(400, 'This is not a Trinity configuration file');
-    const counts = importAll(b.data, b.only);
+    const counts = importAll(b.data, b.only, isOwner(req.user!));
     audit({ userId: req.user!.id, username: req.user!.username, ip: req.ip, action: 'config.import', detail: counts });
     return { counts };
   });

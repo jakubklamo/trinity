@@ -4,7 +4,7 @@ import { http, jsonBody, type HttpResponse } from '../http.ts';
 
 export interface Integration { id: number; type: string; name: string; url: string; config: Record<string, string> }
 interface Field { key: string; label: string; type?: 'text' | 'password' | 'textarea'; required?: boolean; help?: string }
-export interface Adapter { label: string; widget: 'downloads' | 'media' | 'arr' | 'dns' | 'stats'; icon: string; fields: Field[]; fetch(i: Integration): Promise<unknown> }
+export interface Adapter { label: string; widget: 'downloads' | 'media' | 'arr' | 'dns' | 'stats'; icon: string; /** fixed address of a cloud service */ url?: string; fields: Field[]; fetch(i: Integration): Promise<unknown> }
 
 const base = (u: string) => u.replace(/\/+$/, '');
 const need = (r: HttpResponse, what: string) => {
@@ -12,7 +12,6 @@ const need = (r: HttpResponse, what: string) => {
   if (r.status >= 400) throw new Error(`${what}: HTTP ${r.status}`);
   return r;
 };
-const sessions = new Map<number, string>(); // integration id -> cookie / sid
 
 // ---------- downloads ----------
 export interface Torrent { name: string; progress: number; state: string; down: number; up: number; eta: number; size: number }
@@ -182,7 +181,8 @@ async function adguard(i: Integration): Promise<Dns> {
 const userPass: Field[] = [{ key: 'username', label: 'Username' }, { key: 'password', label: 'Password', type: 'password' }];
 const apiKey = (help: string): Field[] => [{ key: 'apiKey', label: 'API key', type: 'password', required: true, help }];
 
-import { MORE } from './more.ts';
+import { EXTRA } from './extra.ts';
+import { MORE, sessions } from './more.ts';
 
 export const ADAPTERS: Record<string, Adapter> = {
   qbittorrent: { label: 'qBittorrent', widget: 'downloads', icon: 'di:qbittorrent', fields: userPass, fetch: qbit },
@@ -195,6 +195,7 @@ export const ADAPTERS: Record<string, Adapter> = {
   pihole: { label: 'Pi-hole', widget: 'dns', icon: 'di:pi-hole', fields: [{ key: 'password', label: 'App password (v6) or API token (v5)', type: 'password' }], fetch: pihole },
   adguard: { label: 'AdGuard Home', widget: 'dns', icon: 'di:adguard-home', fields: userPass, fetch: adguard },
   ...MORE,
+  ...EXTRA,
 };
 
 export const forgetSession = (id: number) => sessions.delete(id);

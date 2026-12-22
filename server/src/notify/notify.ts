@@ -1,6 +1,7 @@
 import { db, settings } from '../db.ts';
 import { bus } from '../docker/client.ts';
 import { log } from '../log.ts';
+import { quiet } from './maintenance.ts';
 import { CHANNELS, type Level, type Message } from './channels.ts';
 
 /** Categories a channel can subscribe to. */
@@ -10,11 +11,12 @@ export const EVENTS = {
   tasks: 'Task failed (update, deploy, rollback…)',
   security: 'Security (failed sign-ins, user changes)',
   monitors: 'Monitor down, back up or warning',
-  system: 'Host resources over the limit (CPU, RAM, disk)',
+  system: 'Host resources over the limit (CPU, RAM, disk), power cut',
   backups: 'Backup or scheduled task failed',
+  digest: 'Summary, daily or weekly',
 } as const;
 export type EventKind = keyof typeof EVENTS | 'test';
-const DEFAULT_LEVEL: Record<EventKind, Level> = { updates: 'info', containers: 'error', tasks: 'error', security: 'warning', monitors: 'error', system: 'warning', backups: 'error', test: 'success' };
+const DEFAULT_LEVEL: Record<EventKind, Level> = { updates: 'info', containers: 'error', tasks: 'error', security: 'warning', monitors: 'error', system: 'warning', backups: 'error', digest: 'info', test: 'success' };
 
 interface ChannelRow { id: number; type: string; name: string; config: string; events: string; enabled: number; user_id: number | null }
 
@@ -45,7 +47,7 @@ export function notify(event: EventKind, msg: { title: string; body?: string; le
   db.prepare('INSERT INTO notifications (ts, event, level, title, body, link) VALUES (?,?,?,?,?,?)').run(Date.now(), event, m.level, m.title, m.body ?? null, m.link ?? null);
   db.prepare('DELETE FROM notifications WHERE id <= (SELECT id FROM notifications ORDER BY id DESC LIMIT 1 OFFSET 300)').run();
   bus.emit('event', { type: 'notification', event, level: m.level, title: m.title });
-  if (event === 'test') return;
+  if (event === 'test' || quiet(event, m.link)) return;
   const rows = db.prepare('SELECT * FROM notification_channels WHERE enabled = 1').all() as unknown as ChannelRow[];
   const out = { ...m, link: absolute(m.link) };
   for (const r of rows) {

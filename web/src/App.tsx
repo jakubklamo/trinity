@@ -11,6 +11,7 @@ import Login from './pages/auth/Login.tsx';
 import Onboarding from './pages/auth/Onboarding.tsx';
 
 const Dashboard = lazy(() => import('./pages/dashboard/Dashboard.tsx'));
+const Wall = lazy(() => import('./pages/dashboard/Wall.tsx'));
 const Stacks = lazy(() => import('./pages/docker/Stacks.tsx'));
 const StackPage = lazy(() => import('./pages/docker/StackPage.tsx'));
 const ContainerPage = lazy(() => import('./pages/docker/ContainerPage.tsx'));
@@ -60,6 +61,7 @@ export default function App() {
   if (!ready) return null;
   if (!me) return <><Backdrop /><Login /></>;
   if (me.setup.changePassword || me.setup.enrollMfa) return <><Backdrop /><Onboarding /></>;
+  if (loc.pathname === '/wall') return <><Backdrop /><Suspense fallback={null}><Wall /></Suspense></>;
   return (
     <Shell>
       <Suspense fallback={<PageFallback />}>

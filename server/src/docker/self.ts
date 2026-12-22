@@ -3,7 +3,8 @@
 // short-lived helper container that survives Trinity's restart.
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { docker } from './client.ts';
 import { config } from '../config.ts';
 
@@ -51,7 +52,8 @@ export async function checkStacksMount() {
 export const isSelf = (id?: string | null) => !!selfId && !!id && (id === selfId || (id.length >= 12 && selfId.startsWith(id)));
 
 /** Runs `docker compose <args>` for a stack in a detached helper container, streaming its output while we are alive. */
-export async function runViaHelper(project: string, dir: string, file: string, args: string[], out: (s: string) => void) {
+export async function runViaHelper(s: { name: string; dir: string | null; files: string[] }, args: string[], out: (s: string) => void) {
+  const dir = s.dir!;
   if (!selfId) throw new Error('Cannot find Trinity\'s own container');
   const me = await docker.getContainer(selfId).inspect();
   const sock = me.Mounts.find((m) => m.Destination === '/var/run/docker.sock')?.Source ?? '/var/run/docker.sock';
@@ -60,11 +62,11 @@ export async function runViaHelper(project: string, dir: string, file: string, a
     Image: me.Image,
     name: `trinity-helper-${Date.now()}`,
     Entrypoint: ['docker'],
-    Cmd: ['compose', '--project-name', project, '--project-directory', dir, '-f', join(dir, file), ...args],
+    Cmd: ['compose', '--project-name', s.name, '--project-directory', dir, ...s.files.flatMap((f) => ['-f', f]), ...args],
     WorkingDir: dir,
     Env: [...env, 'COMPOSE_ANSI=never', 'COMPOSE_PROGRESS=plain'],
     Labels: { 'trinity.helper': 'true' },
-    HostConfig: { AutoRemove: true, Binds: [`${sock}:/var/run/docker.sock`, `${dir}:${dir}`] },
+    HostConfig: { AutoRemove: true, Binds: [`${sock}:/var/run/docker.sock`, ...new Set([dir, ...s.files.map((f) => dirname(f))].map((d) => `${d}:${d}`))] },
   });
   out(`Trinity is part of this stack. A helper container (${helper.id.slice(0, 12)}) runs:\n$ docker compose ${args.join(' ')}\n`);
   out('Trinity will restart and this page reconnects in a few seconds.\n');
@@ -79,24 +81,31 @@ export async function runViaHelper(project: string, dir: string, file: string, a
  * Runs a one-off command in a helper container built from Trinity's own image (it ships docker, compose and restic).
  * Used for backups: the helper can mount host paths and named volumes that Trinity itself cannot see.
  */
-export async function runHelper(o: { cmd: string[]; binds: string[]; env?: string[]; workdir?: string; out?: (s: string) => void; capture?: boolean; network?: string }) {
+export async function runHelper(o: { cmd: string[]; binds: string[]; env?: string[]; workdir?: string; out?: (s: string) => void; capture?: boolean; network?: string; pipe?: NodeJS.WritableStream; signal?: AbortSignal }) {
   if (!selfId) throw new Error('This needs Trinity to run as a Docker container');
   const me = await docker.getContainer(selfId).inspect();
   const helper = await docker.createContainer({
     Image: me.Image, name: `trinity-helper-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     Entrypoint: [o.cmd[0]], Cmd: o.cmd.slice(1), WorkingDir: o.workdir, Env: o.env ?? [],
-    Labels: { 'trinity.helper': 'true' }, HostConfig: { AutoRemove: false, Binds: o.binds, ...(o.network ? { NetworkMode: o.network } : {}) },
+    Labels: { 'trinity.helper': 'true' }, HostConfig: { AutoRemove: false, Binds: o.binds, ...(o.pipe || o.capture ? { LogConfig: { Type: 'none', Config: {} } } : {}), ...(o.network ? { NetworkMode: o.network } : {}) },
   });
-  let stdout = '';
+  const captured: Buffer[] = [];
+  const stop = () => { helper.remove({ force: true }).catch(() => {}); };
+  o.signal?.addEventListener('abort', stop);
   try {
     const stream = (await helper.attach({ stream: true, stdout: true, stderr: true })) as NodeJS.ReadableStream;
-    const w = (cap: boolean) => ({ write: (d: Buffer) => { const t = d.toString(); if (cap && o.capture) stdout += t; else o.out?.(t); } });
-    docker.modem.demuxStream(stream, w(true) as never, w(false) as never);
+    const ended = new Promise<void>((res) => { stream.on('end', res); stream.on('close', res); stream.on('error', () => res()); });
+    const text = () => { const dec = new StringDecoder('utf8'); return { write: (d: Buffer) => { o.out?.(dec.write(d)); } }; };
+    const stdout = o.pipe ? { write: (d: Buffer) => { if (!o.pipe!.write(d)) { stream.pause(); o.pipe!.once('drain', () => stream.resume()); } } }
+      : o.capture ? { write: (d: Buffer) => { captured.push(d); } } : text();
+    docker.modem.demuxStream(stream, stdout as never, text() as never);
     await helper.start();
     const r = (await helper.wait()) as { StatusCode: number };
-    await new Promise((res) => setTimeout(res, 100));
-    return { code: r.StatusCode, stdout };
+    // the last output can arrive after the exit; a slow download takes as long as it takes
+    await (o.pipe ? ended : Promise.race([ended, new Promise((res) => setTimeout(res, 3000))]));
+    return { code: r.StatusCode, stdout: Buffer.concat(captured).toString('utf8') };
   } finally {
+    o.signal?.removeEventListener('abort', stop);
     await helper.remove({ force: true }).catch(() => {});
   }
 }

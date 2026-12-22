@@ -48,9 +48,9 @@ export default function Metrics() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row">
         <div className="stats grow">
-          <div className="stat"><b>{last('host.cpu')?.toFixed(0) ?? '-'}%</b><span>cpu</span></div>
-          <div className="stat"><b>{last('host.mem')?.toFixed(0) ?? '-'}%</b><span>memory</span></div>
-          <div className="stat"><b>{last('host.disk')?.toFixed(0) ?? '-'}%</b><span>disk</span></div>
+          <div className="stat"><b>{last('host.cpu')?.toFixed(0) ?? '-'}%</b><span>CPU</span></div>
+          <div className="stat"><b>{last('host.mem')?.toFixed(0) ?? '-'}%</b><span>Memory</span></div>
+          <div className="stat"><b>{last('host.disk')?.toFixed(0) ?? '-'}%</b><span>Disk</span></div>
         </div>
         {can('admin') && <button className="btn" onClick={() => setLimits(true)}><Bell />Alert limits</button>}
         <RangePicker value={range} onChange={setRange} />
@@ -132,7 +132,7 @@ function LimitsEditor({ onClose }: { onClose: () => void }) {
         <p className="dim" style={{ margin: 0, fontSize: 13 }}>A “System” notification is sent when a value stays over its limit, and again when it recovers. 100 turns a limit off.</p>
         <div className="grid cols-3">
           {(['cpu', 'mem', 'disk'] as const).map((k) => (
-            <label key={k} className="field"><span>{k === 'mem' ? 'Memory' : k.toUpperCase()} over (%)</span><input className="input" type="number" min={1} max={100} value={cur[k]} onChange={(e) => setV({ ...cur, [k]: Number(e.target.value) })} /></label>
+            <label key={k} className="field"><span>{k === 'mem' ? 'Memory' : k === 'disk' ? 'Disk' : 'CPU'} over (%)</span><input className="input" type="number" min={1} max={100} value={cur[k]} onChange={(e) => setV({ ...cur, [k]: Number(e.target.value) })} /></label>
           ))}
         </div>
         <label className="field" style={{ maxWidth: 220 }}><span>For at least (minutes)</span><input className="input" type="number" min={1} max={120} value={cur.minutes} onChange={(e) => setV({ ...cur, minutes: Number(e.target.value) })} /></label>

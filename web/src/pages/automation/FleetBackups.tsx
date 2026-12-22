@@ -36,7 +36,7 @@ export default function FleetBackups() {
                 <td className="dim" style={{ fontSize: 12 }}>{last ? <>last run {ago(last.lastRun!)} · <span style={{ color: failing ? 'var(--danger)' : undefined }}>{failing ? 'failed' : last.lastStatus}</span></> : r.schedules!.length ? 'not run yet' : 'no backup schedule'}</td>
                 <td style={{ fontSize: 12 }}>{r.unprotected!.length
                   ? <span style={{ color: 'var(--warn)' }} title={r.unprotected!.join('\n')}><AlertTriangle width={12} style={{ verticalAlign: -2 }} /> {r.unprotected!.length} of {r.stacks} stacks not backed up</span>
-                  : <span className="dim"><ShieldCheck width={12} style={{ verticalAlign: -2 }} /> {r.stacks === 1 ? "the only stack is" : `all ${r.stacks} stacks`} covered</span>}</td>
+                  : <span className="dim"><ShieldCheck width={12} style={{ verticalAlign: -2 }} /> {r.stacks === 1 ? 'the only stack is covered' : `all ${r.stacks} stacks covered`}</span>}</td>
               </>}
             </tr>
           );
@@ -55,15 +55,16 @@ function Apply({ rows, onClose, onDone }: { rows: Row[]; onClose: () => void; on
   const [name, setName] = useState('Nightly backup');
   const [cron, setCron] = useState('0 3 * * *');
   const [stop, setStop] = useState(true);
+  const [verify, setVerify] = useState(true);
   const [keep, setKeep] = useState({ daily: 7, weekly: 4, monthly: 6 });
-  const [result, setResult] = useState<{ name: string; ok: boolean; error?: string }[] | null>(null);
+  const [result, setResult] = useState<{ name: string; ok: boolean; error?: string; note?: string }[] | null>(null);
   const src = local?.repos?.find((r) => r.id === repo);
   return (
     <Modal wide title="Back up every server" onClose={onClose} footer={<>
       <span className="grow" />
       <button className="btn ghost" onClick={result ? onDone : onClose}>{result ? 'Close' : 'Cancel'}</button>
       {!result && <AsyncButton className="btn primary" disabled={!repo || !servers.length} onClick={async () => {
-        try { setResult(await api.post('/api/hosts/backups/apply', { repo, servers, name, cron, stop, keep })); } catch (e) { toast.error(e); }
+        try { setResult(await api.post('/api/hosts/backups/apply', { repo, servers, name, cron, stop, keep, verify })); } catch (e) { toast.error(e); }
       }}>Set up</AsyncButton>}
     </>}>
       {!local?.repos?.length ? <div className="note-box">Add a backup repository on this server first; it is then copied to the others.</div> : <>
@@ -86,7 +87,8 @@ function Apply({ rows, onClose, onDone }: { rows: Row[]; onClose: () => void; on
           <label key={k} className="field"><span>Keep {k}</span><input className="input" type="number" min={0} value={keep[k]} onChange={(e) => setKeep({ ...keep, [k]: Number(e.target.value) })} /></label>
         ))}</div>
         <Switch on={stop} onChange={setStop} label="Stop each stack during its backup (consistent databases)" />
-        {result && <div className="col" style={{ gap: 4 }}>{result.map((r) => <div key={r.name} className="row" style={{ gap: 8, fontSize: 12.5 }}><Dot state={r.ok ? 'running' : 'error'} />{r.name}<span className="dim">{r.ok ? 'done' : r.error}</span></div>)}</div>}
+        <Switch on={verify} onChange={setVerify} label="Also test the backups every Sunday at 5:00" />
+        {result && <div className="col" style={{ gap: 4 }}>{result.map((r) => <div key={r.name} className="row" style={{ gap: 8, fontSize: 12.5 }}><Dot state={r.ok ? 'running' : 'error'} />{r.name}<span className="dim">{r.ok ? r.note ?? 'done' : r.error}</span></div>)}</div>}
       </>}
     </Modal>
   );

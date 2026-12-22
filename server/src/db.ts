@@ -2,8 +2,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config.ts';
+import { applyRestore, schema } from './backup/self-restore.ts';
 
 mkdirSync(config.dataDir, { recursive: true });
+if (applyRestore(config.dataDir)) console.log('Switched to the restored database; the previous one is trinity.db.before-restore');
 export const db = new DatabaseSync(join(config.dataDir, 'trinity.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
@@ -227,8 +229,30 @@ const migrations: string[] = [
   `ALTER TABLE users ADD COLUMN oidc_sub TEXT;
    CREATE UNIQUE INDEX users_oidc_sub ON users(oidc_sub) WHERE oidc_sub IS NOT NULL;`,
   `ALTER TABLE users ADD COLUMN shell_access INTEGER NOT NULL DEFAULT 0;`,
+  // backups that were due while Trinity was off run after it starts
+  `ALTER TABLE schedules ADD COLUMN catch_up INTEGER NOT NULL DEFAULT 0;
+   UPDATE schedules SET catch_up = 1 WHERE json_extract(action, '$.type') = 'backup';`,
+  `CREATE TABLE git_repos (
+     id INTEGER PRIMARY KEY,
+     folder TEXT NOT NULL UNIQUE,
+     url TEXT NOT NULL,
+     branch TEXT NOT NULL,
+     token TEXT NOT NULL DEFAULT '',
+     insecure INTEGER NOT NULL DEFAULT 0,
+     pull_on_update INTEGER NOT NULL DEFAULT 1,
+     head TEXT,
+     behind INTEGER NOT NULL DEFAULT 0,
+     checked_at INTEGER,
+     error TEXT,
+     told TEXT,
+     created_at INTEGER NOT NULL
+   );
+   ALTER TABLE snapshots ADD COLUMN git_commit TEXT;`,
+  // the summary is off until someone turns it on; then every existing channel gets it
+  `UPDATE notification_channels SET events = json_insert(events, '$[#]', 'digest');`,
 ];
 
+schema.version = migrations.length;
 db.exec('CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)');
 const row = db.prepare('SELECT v FROM schema_version').get() as { v: number } | undefined;
 let current = row?.v ?? 0;
@@ -267,6 +291,11 @@ export const settings = {
   },
 };
 
+/** How long the audit log is kept; 0 = for ever. */
+export const auditDays = () => settings.get('audit_days', 365);
+export function pruneAudit(now = Date.now()) {
+  if (auditDays()) db.prepare('DELETE FROM audit WHERE ts < ?').run(now - auditDays() * 86_400_000);
+}
 export function audit(a: { userId?: number; username?: string; action: string; target?: string; detail?: unknown; ip?: string }) {
   db.prepare('INSERT INTO audit (ts, user_id, username, action, target, detail, ip) VALUES (?,?,?,?,?,?,?)').run(
     Date.now(), a.userId ?? null, a.username ?? null, a.action, a.target ?? null,

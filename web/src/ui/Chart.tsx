@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { locale } from '../i18n.ts';
 
 export interface Series { label: string; points: { t: number; v: number | null }[]; color?: string; unit?: string; format?: (v: number) => string }
 
@@ -57,7 +58,7 @@ export function LineChart({ series, height = 180, max, from, to }: { series: Ser
       <div className="chart-axis"><span>{fmtT(t0, t1 - t0)}</span><span>{fmtT(t1, t1 - t0)}</span></div>
       {hoverT != null && (
         <div className="chart-tip" style={{ left: `${Math.min(80, Math.max(0, (hover! / W) * 100))}%` }}>
-          <div className="dim">{new Date(hoverT).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+          <div className="dim">{new Date(hoverT).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
           {series.map((s) => { const p = nearest(s); return <div key={s.label}><span className="chart-sw" style={{ background: s.color ?? 'var(--accent)' }} />{s.label}: <b>{p?.v == null ? '-' : s.format ? s.format(p.v) : `${Math.round(p.v * 10) / 10}${s.unit ?? ''}`}</b></div>; })}
         </div>
       )}
@@ -65,7 +66,7 @@ export function LineChart({ series, height = 180, max, from, to }: { series: Ser
   );
 }
 
-const fmtT = (t: number, span: number) => new Date(t).toLocaleString(undefined, span > 2 * 86_400_000 ? { day: 'numeric', month: 'short' } : { hour: '2-digit', minute: '2-digit' });
+const fmtT = (t: number, span: number) => new Date(t).toLocaleString(locale, span > 2 * 86_400_000 ? { day: 'numeric', month: 'short' } : { hour: '2-digit', minute: '2-digit' });
 
 /** Tiny line, no axes. */
 export function Sparkline({ values, width = 90, height = 22 }: { values: (number | null)[]; width?: number; height?: number }) {

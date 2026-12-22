@@ -61,6 +61,7 @@
     <a href="#updating-trinity">Updating Trinity</a>
     <div class="group">Docker</div>
     <a href="#stacks">Stacks and actions</a>
+    <a href="#git">Stacks from Git</a>
     <a href="#snapshots">Snapshots and rollback</a>
     <a href="#automation">Updates and automation</a>
     <a href="#apps">Apps and templates</a>
@@ -69,11 +70,17 @@
     <a href="#logs">Logs, search and alerts</a>
     <a href="#limits">Limits and usage</a>
     <a href="#multi-host">More servers</a>
+    <a href="#move">Moving a stack</a>
     <a href="#backups">Backups</a>
+    <a href="#restore">Restoring</a>
     <div class="group">Dashboard &amp; Monitor</div>
     <a href="#dashboard">Boards and tiles</a>
+    <a href="#import">Import from another tool</a>
+    <a href="#wall">Wall view</a>
     <a href="#integrations">Integrations</a>
     <a href="#monitors">Monitors and status pages</a>
+    <a href="#maintenance">Maintenance</a>
+    <a href="#ups">UPS and power cuts</a>
     <a href="#notifications">Notifications</a>
     <div class="group">Network</div>
     <a href="#domains">Domains</a>
@@ -83,6 +90,7 @@
     <a href="#two-factor">Two-factor and passkeys</a>
     <a href="#sso">Single sign-on</a>
     <a href="#config">Export and import</a>
+    <a href="#languages">Languages</a>
     <div class="group">Reference</div>
     <a href="#https">HTTPS and certificates</a>
     <a href="#reverse-proxy">Reverse proxy</a>
@@ -135,6 +143,7 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
 
     <h2 id="updating-trinity">Updating Trinity</h2>
     <p>Pull the new image and recreate the container: <code>docker compose pull &amp;&amp; docker compose up -d</code>. The data folder is kept. Trinity can also update its own stack from the UI: a short-lived helper container does it, so the update finishes while Trinity restarts. Trinity refuses to stop, take down or delete itself.</p>
+    <p>Once a day Trinity asks GitHub for its newest version and tells you when there is one. Nothing about your server is sent. Turn it off in <b>Settings → System</b>. Other servers that run an older Trinity are marked in <b>Settings → Servers</b> and can be updated from there.</p>
 
     <h2 id="stacks">Stacks and actions</h2>
     <ul>
@@ -143,18 +152,29 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
       <li><b>Recreate</b> (down + up) clears stuck containers; Trinity points it out when one loops.</li>
       <li>Compose editor with validation, <code>.env</code> editor behind a password check, live logs coloured by level.</li>
       <li><b>Terminal</b> on a container: a shell (bash if the image has it, otherwise sh) for the owner and the users the owner allows. See <a href="#users">Users and roles</a>.</li>
-      <li>New stacks from scratch, from a template, or by pasting a <code>docker run</code> command.</li>
+      <li>New stacks from scratch, from a template, from a Git repository, or by pasting a <code>docker run</code> command.</li>
+      <li>A <code>compose.override.yaml</code> next to the compose file is used too, as <code>docker compose</code> does.</li>
+    </ul>
+
+    <h2 id="git">Stacks from Git</h2>
+    <p><b>New stack → From Git</b> clones a repository into the stacks folder; every folder in it with a compose file becomes a stack. Nothing is started, so check the files and <code>.env</code> first. A stack you already have is connected on its <b>Git</b> tab: no file changes, and you see how it differs from the repository.</p>
+    <ul>
+      <li>Trinity shows new commits and what they change. <b>Pull</b> takes them; updating the stack pulls first.</li>
+      <li>Files you changed yourself stay as they are, unless the same file changed in the repository. Then nothing is pulled: compare the two, and take the version of the repository or undo your change by hand.</li>
+      <li>A snapshot is taken before every pull, so it can be rolled back.</li>
+      <li>Private repositories need an <code>https://</code> address and a token that may read. Keep <code>.env</code> out of the repository.</li>
     </ul>
 
     <h2 id="snapshots">Snapshots and rollback</h2>
     <p>Before every update, edit or rollback Trinity saves the compose file, <code>.env</code> and other top-level files, and tags every running image. Rolling back restores the files <i>and</i> the images in one click. Automatic snapshots are pruned (15 per stack by default), manual ones are kept.</p>
+    <p><b>Compare</b> shows line by line how a snapshot differs from the current files or from another snapshot. Values in <code>.env</code> stay hidden until you confirm your password. A rollback only touches configuration: databases, logs and other data the app wrote stay as they are. For data, use <a href="#backups">backups</a>.</p>
 
     <h2 id="automation">Updates and automation</h2>
     <p>Trinity checks registries for newer images every 6 hours (or on demand) and marks stacks with updates. <b>What's new</b> shows the release notes from the image's GitHub repository and warns about new major versions.</p>
     <p>In <b>Automation</b> you schedule (cron): updates of all stacks, only those with updates, or chosen ones, with a health check and <b>automatic rollback</b>; restart, recreate or pull a stack; update checks; image pruning; backups; security scans; and, for the owner only, a command inside a container.</p>
 
     <h2 id="apps">Apps and templates</h2>
-    <p><b>Apps</b> is a catalog of 85+ ready stacks (media, photos, files, passwords, DNS, VPN, proxies, monitoring, notifications, home automation, AI, web, games). The deploy form fills in free ports, generates passwords, sets your time zone and writes the values into <code>.env</code>. Save any of your stacks as a template from its compose tab.</p>
+    <p><b>Apps</b> is a catalog of 160+ ready stacks (media, photos, files, passwords, DNS, VPN, proxies, databases, sign-in, monitoring, notifications, home automation, AI, web, mail, games). The deploy form fills in free ports, generates passwords, sets your time zone and writes the values into <code>.env</code>. Save any of your stacks as a template from its compose tab.</p>
     <ul>
       <li><b>Server</b>: with more servers, pick where the stack goes. Cards show where an app already runs.</li>
       <li><b>Environment</b>: extra variables per service, written into its <code>environment:</code>.</li>
@@ -189,8 +209,33 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
     <p>Add it in <b>Settings → Servers</b> of your main Trinity (the page generates the token and snippet). A server picker appears under Docker; everything Docker-related then works on the chosen machine, with your role and <code>.env</code> permission enforced there too. <b>Docker → Servers</b> shows all machines side by side, with a link to each one's metrics and a button that adds a <b>server monitor</b> (down, Docker not answering, disk or memory nearly full).</p>
     <div class="callout warn">The token gives full control of Docker on that machine. Reach agents over HTTPS (port 6483) or a private network.</div>
 
+    <h2 id="move">Moving a stack</h2>
+    <p><b>Move to another server</b> in a stack's menu takes it there with its folder, volumes and included outside folders. The files travel through a backup repository that both servers reach (S3, B2 or a REST server), so add one in Backups first.</p>
+    <ol>
+      <li>Everything is copied while the stack runs.</li>
+      <li>The stack stops for a moment, only the last changes are copied, and it starts on the other server.</li>
+      <li>Here it is taken down, but its files and volumes stay until you delete them. If the start over there fails, it starts here again.</li>
+    </ol>
+    <p>Networks shared with other stacks must exist on the other server, and DNS and proxy records are not changed. Both servers need Trinity 1.2 or newer.</p>
+
     <h2 id="backups">Backups</h2>
-    <p>Backups use restic: a folder on the host (a NAS mount works), S3 compatible storage, Backblaze B2 or a restic REST server. A backup covers the stack folder and every named volume of its containers, optionally with the stack stopped for consistent databases, with daily, weekly and monthly retention. Restore is one click. <b>Set up on other servers</b> copies a repository and a nightly schedule to all your machines; servers sharing one repository keep their snapshots apart.</p>
+    <p>Backups use restic: a folder on the host (a NAS mount works), S3 compatible storage, Backblaze B2 or a restic REST server. A backup covers the stack folder and every named volume of its containers, optionally with the stack stopped for consistent databases, with daily, weekly and monthly retention. <b>Set up on other servers</b> copies a repository and a nightly schedule to all your machines; servers sharing one repository keep their snapshots apart.</p>
+    <ul>
+      <li><b>Folders outside the stack</b>, such as <code>/srv/app/config</code>, are listed until you decide: include settings and data, leave out film libraries.</li>
+      <li><b>Tests</b> read the newest backup of every stack from start to end, on demand or every week, and notify you when one cannot be read.</li>
+      <li>A backup missed because the server was off runs after the next start.</li>
+      <li>Backing up Trinity's own stack saves a consistent copy of its database.</li>
+    </ul>
+    <div class="callout warn">The repository password encrypts the backups. Keep it somewhere else too: without it nothing can be restored.</div>
+
+    <h2 id="restore">Restoring</h2>
+    <p>Open <b>Backups</b> on a stack and pick a day.</p>
+    <ul>
+      <li><b>Restore</b> puts the folder and volumes of the stack back to that day. Two switches are on from the start: back up the current state first, so the restore can be undone, and remove files that were created since then, which databases need. Included outside folders are written back too, but nothing is ever removed from them.</li>
+      <li><b>Browse</b> opens the backup like a folder, to download a single file, or a folder as a zip.</li>
+      <li><b>Another server</b>: connect the same repository there. Restoring a stack that server does not have creates it from the backup.</li>
+      <li><b>Trinity itself</b>: on a fresh install, sign in, connect the repository and restore Trinity's own stack, or upload the database you downloaded in Backups. Only the owner can do this. Trinity checks the file, keeps the old database next to it and restarts.</li>
+    </ul>
 
     <h2 id="dashboard">Boards and tiles</h2>
     <p>Several boards with sections and drag-and-drop tiles: apps with live status, containers and stacks with quick actions, system load, weather, clock, search, bookmarks, notes, monitor groups, top containers and <b>machines</b> (online status and a Wake-on-LAN button). Right-click a tile to open its stack or container.</p>
@@ -201,14 +246,40 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
       <span class="k">trinity.icon</span>: di:jellyfin
       <span class="k">trinity.group</span>: Media</pre></div>
 
+    <h2 id="import">Import from another tool</h2>
+    <p><b>Import from</b> on the dashboard and in Monitor reads the file of the tool you used before (admins only). You see what was found and choose what to take before anything is created; what has to be added by hand is listed.</p>
+    <table>
+      <tr><th>Tool</th><th>File</th><th>Becomes</th></tr>
+      <tr><td>Homarr</td><td><code>db.sqlite</code>, or the board file (<code>.json</code>) before 1.0</td><td>boards, integrations</td></tr>
+      <tr><td>Homepage</td><td><code>services.yaml</code>, <code>bookmarks.yaml</code></td><td>boards, integrations</td></tr>
+      <tr><td>Dashy</td><td><code>conf.yml</code> and the files of its other pages</td><td>boards</td></tr>
+      <tr><td>Homer</td><td><code>config.yml</code></td><td>boards, integrations</td></tr>
+      <tr><td>Heimdall</td><td>the export without icons (<code>.json</code>), or <code>app.sqlite</code></td><td>boards</td></tr>
+      <tr><td>Flame</td><td><code>db.sqlite</code></td><td>boards</td></tr>
+      <tr><td>Uptime Kuma</td><td><code>kuma.db</code>, or the JSON backup of version 1</td><td>monitors</td></tr>
+      <tr><td>Gatus</td><td><code>config.yaml</code></td><td>monitors</td></tr>
+    </table>
+
+    <h2 id="wall">Wall view</h2>
+    <p>The screen button on a board opens <code>/wall</code>: the boards without menus, for a tablet or a TV. Move the mouse or tap to choose the boards, how often they change and the size. The choice is in the address, so every screen can keep its own bookmark.</p>
+    <p>Sign the screen in with a <b>viewer</b> account without Docker access, because whoever stands in front of it can use it. Browsers only allow keeping the screen on over HTTPS.</p>
+
     <h2 id="integrations">Integrations</h2>
-    <p>Live widgets with credentials kept on the server: qBittorrent, Transmission, Deluge, SABnzbd, Jellyfin, Emby, Plex, Tautulli, Overseerr, Jellyseerr, Immich, Audiobookshelf, Navidrome, Frigate, Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Bazarr, Pi-hole, AdGuard Home, Home Assistant, Uptime Kuma, Proxmox VE, Glances, Scrutiny, Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea, NZBGet, Gotify, Komga, Netdata, Traefik, Healthchecks, Technitium DNS, Proxmox Backup Server, OctoPrint, Ollama, Grafana, Prometheus, Beszel, Mealie, Vikunja, FreshRSS, and a <b>custom JSON API</b> for anything else. Some widgets have actions, such as pausing downloads or toggling a light.</p>
+    <p>More than 80 live widgets with credentials kept on the server: qBittorrent, Transmission, Deluge, SABnzbd, autobrr, slskd, Tdarr, Jellyfin, Emby, Plex, Tautulli, Jellystat, Overseerr, Jellyseerr, Immich, PhotoPrism, Audiobookshelf, Navidrome, Kavita, RomM, Frigate, Sonarr, Radarr, Lidarr, Readarr, Prowlarr, Bazarr, Pi-hole, AdGuard Home, Home Assistant, Uptime Kuma, Proxmox VE, Glances, Scrutiny, Nextcloud, Paperless-ngx, Syncthing, Linkding, changedetection.io, Forgejo / Gitea, NZBGet, Gotify, Komga, Netdata, Traefik, Healthchecks, Technitium DNS, Proxmox Backup Server, OctoPrint, Ollama, Grafana, Prometheus, Zabbix, Beszel, Mealie, Tandoor, Grocy, Homebox, Vikunja, FreshRSS, Miniflux, Karakeep, Linkwarden, TrueNAS, Synology DSM, UniFi, OPNsense, pfSense, Tailscale, Cloudflare Tunnels, Nginx Proxy Manager, WireGuard Easy, NetAlertX, CrowdSec, Speedtest Tracker, MySpeed, authentik, mailcow, Umami, Jenkins, Crafty Controller, Firefly III, Wallos, Traccar, Spoolman, Kopia, and a <b>custom JSON API</b> for anything else. Some widgets have actions, such as pausing downloads or toggling a light.</p>
 
     <h2 id="monitors">Monitors and status pages</h2>
     <p>Checks for HTTP(S) with status codes and keywords, TCP ports, ping, DNS records, TLS certificate expiry, Docker containers (running and healthy), Trinity servers (up, Docker answering, disk and memory) and heartbeat URLs for cron jobs. Each has retries, response time charts and uptime over 24 hours to 90 days. Public <b>status pages</b> at <code>/status/&lt;name&gt;</code> show the monitors you choose.</p>
 
+    <h2 id="maintenance">Maintenance</h2>
+    <p>Start maintenance on a stack or on the Monitor page before you work on something: for everything, or for chosen stacks and monitors, from 15 minutes to a day. Alerts are not sent out, they only stay in the list in Trinity, and a monitor that is down does not count as an outage. Public status pages say that maintenance is going on. It ends by itself; whatever is still down then is reported.</p>
+
+    <h2 id="ups">UPS and power cuts</h2>
+    <p>Under <b>Monitor → UPS</b> connect a NUT server: Synology, TrueNAS, Proxmox, Home Assistant or any machine with <code>nut-server</code>. Trinity shows the charge, load and time left, keeps their history and tells you when the power goes and comes back.</p>
+    <p>You can choose stacks to stop when the battery falls below a level you set, or when the UPS itself says it is low, so databases close properly. They start again once the power is back and the battery has some charge. Trinity does not switch the machine off; NUT does that.</p>
+
     <h2 id="notifications">Notifications</h2>
     <p>Discord, Telegram, Slack / Mattermost, ntfy, Gotify, Pushover, email (one SMTP server in Settings → SMTP) and JSON webhooks. Each channel picks its events: updates, containers, tasks, security, monitors, system and backups.</p>
+    <p>The <b>summary</b> is one message a day or a week with outages, waiting updates, backups and disk space. Set the day and hour in <b>Settings → Notifications</b> and turn on “Summary” for a channel.</p>
 
     <h2 id="domains">Domains</h2>
     <p>Connect Nginx Proxy Manager once (accounts with 2FA work: enter the code, or save the 2FA secret). <b>Domains</b> then lists proxy hosts, and Traefik or Caddy label routes, with the container behind each and the days left on its certificate. Add a domain for a container: forward over a shared Docker network or a published port, with a new Let's Encrypt certificate or any certificate already in NPM, custom ones included. Edit a proxy host, switch it on or off, and see every certificate with its expiry and the domains using it under <b>Certificates</b>. Trinity warns when a certificate has 10 days or less.</p>
@@ -238,12 +309,16 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
 
     <h2 id="config">Export and import</h2>
     <p><b>Settings → System → Configuration</b> exports dashboards, integrations, monitors, status pages, notification channels, schedules, templates, servers and settings as one JSON file, for git or for moving to a new machine. Secrets are left out unless you confirm your password. Importing adds items next to what you have and keeps links between them.</p>
+    <p>To come from another tool, see <a href="#import">Import from another tool</a>.</p>
+
+    <h2 id="languages">Languages</h2>
+    <p>English, Slovak, Czech, German, Polish, Italian, Spanish and French. Trinity follows the browser; change it on the sign-in page or in <b>Appearance</b>, for each browser separately. Messages sent to your channels, task output and the explanations in the compose editor are in English.</p>
 
     <h2 id="https">HTTPS and certificates</h2>
     <p>Trinity picks its certificate in this order: <code>TRINITY_TLS_CERT</code> + <code>TRINITY_TLS_KEY</code>; the first pair found in <code>/data/certs</code> (<code>fullchain.pem</code> + <code>privkey.pem</code>, <code>cert.pem</code> + <code>key.pem</code>, <code>tls.crt</code> + <code>tls.key</code>); otherwise a generated self-signed certificate. Changed files are reloaded within a minute.</p>
 
     <h2 id="reverse-proxy">Reverse proxy</h2>
-    <p>Behind Nginx Proxy Manager, Traefik or Caddy, let the proxy terminate HTTPS and forward to <code>http://&lt;server&gt;:6482</code>, then set <code>TRINITY_TRUST_PROXY: "true"</code>. In NPM a missing certificate on the SSL tab gives <code>ERR_SSL_UNRECOGNIZED_NAME_ALERT</code>; a <code>502</code> means scheme and port do not match (https to 6483, http to 6482).</p>
+    <p>Behind Nginx Proxy Manager, Traefik or Caddy, let the proxy terminate HTTPS and forward to <code>http://&lt;server&gt;:6482</code>, then set <code>TRINITY_TRUST_PROXY: "true"</code>. That trusts proxies with a private address, which covers your LAN and Docker networks. If the proxy reaches Trinity from a public address, write that address instead, for example <code>"203.0.113.7"</code>. In NPM a missing certificate on the SSL tab gives <code>ERR_SSL_UNRECOGNIZED_NAME_ALERT</code>; a <code>502</code> means scheme and port do not match (https to 6483, http to 6482).</p>
 
     <h2 id="env">Environment variables</h2>
     <table>
@@ -254,7 +329,7 @@ docker logs trinity 2&gt;&amp;1 | grep -A8 "INITIAL ADMIN"</pre></div>
       <tr><td><code>TRINITY_TLS_CERT</code> / <code>TRINITY_TLS_KEY</code></td><td>-</td><td>Your own certificate (PEM)</td></tr>
       <tr><td><code>TRINITY_TLS_NAMES</code></td><td>-</td><td>Extra names / IPs for the self-signed certificate</td></tr>
       <tr><td><code>TRINITY_RP_ID</code></td><td>request host</td><td>Fix the passkey domain</td></tr>
-      <tr><td><code>TRINITY_TRUST_PROXY</code></td><td><code>false</code></td><td>Trust <code>X-Forwarded-*</code> behind a reverse proxy</td></tr>
+      <tr><td><code>TRINITY_TRUST_PROXY</code></td><td><code>false</code></td><td><code>true</code> behind a reverse proxy in your own network, or its addresses separated by commas</td></tr>
       <tr><td><code>TRINITY_SESSION_DAYS</code></td><td><code>14</code></td><td>Session lifetime</td></tr>
       <tr><td><code>TRINITY_AUTO_SNAPSHOTS_KEEP</code></td><td><code>15</code></td><td>Automatic snapshots kept per stack</td></tr>
       <tr><td><code>TRINITY_JOB_CONCURRENCY</code></td><td><code>1</code></td><td>Queued tasks running at once</td></tr>

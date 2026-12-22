@@ -2,6 +2,7 @@
 import { db } from '../db.ts';
 import { bus } from '../docker/client.ts';
 import { notify } from '../notify/notify.ts';
+import { quiet } from '../notify/maintenance.ts';
 import { runCheck, type MonitorRow, type Config, type Result } from './checks.ts';
 
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -25,6 +26,8 @@ function record(m: MonitorRow, status: number, r: Partial<Result>) {
 export function apply(m: MonitorRow, r: Result) {
   const s = state.get(m.id) ?? { fails: 0, status: (db.prepare('SELECT status FROM monitor_beats WHERE monitor_id = ? AND status != 2 ORDER BY ts DESC LIMIT 1').get(m.id) as { status: number } | undefined)?.status ?? null };
   let status: number = r.status;
+  // work in progress: not an outage, not in the uptime; if it is still down afterwards it counts from then
+  if (r.status === 0 && quiet('monitors', `/monitor/${m.id}`)) return record(m, 2, { ...r, message: `Maintenance · ${r.message ?? 'down'}` });
   if (r.status === 0) {
     s.fails++;
     if (s.fails <= m.retries && s.status !== 0) status = 2; // retrying before calling it down

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tr } from '../i18n.ts';
 import { Download, Eraser, ArrowDownToLine, Clock, WrapText, Search, Palette } from 'lucide-react';
 import { useLocalStorage } from '../hooks.ts';
 import { api } from '../api.ts';
@@ -114,7 +115,7 @@ export default function Logs({ src, name, services }: { src: string; name: strin
       <div className="logs-toolbar">
         <span className="row" style={{ gap: 8, fontSize: 12 }}>
           {state === 'connecting' ? <Spinner size={12} /> : <span className={`dot ${state === 'live' ? 'running' : state === 'error' ? 'error' : 'stopped'}`} />}
-          <span className="dim">{state === 'live' ? 'live' : state}</span>
+          <span className="dim">{tr(state)}</span>
         </span>
         {services && services.length > 1 && (
           <select className="input" style={{ width: 150, height: 30 }} value={service} onChange={(e) => setService(e.target.value)}>

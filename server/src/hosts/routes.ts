@@ -5,6 +5,8 @@ import { parse, z } from '../validate.ts';
 import { fail } from '../util.ts';
 import { http } from '../http.ts';
 import { requireAuth } from '../auth/sessions.ts';
+import { copyRepo, fetchFrom, sendTo } from './call.ts';
+import { cmpVersion } from '../system/version.ts';
 import { getHost, callerHeaders, type HostRow } from './proxy.ts';
 import type { FastifyRequest } from 'fastify';
 
@@ -51,27 +53,6 @@ async function probe(url: string, token: string) {
 export default async function hostRoutes(app: FastifyInstance) {
   const docker = { preHandler: requireAuth({ docker: true }) };
 
-  /** Every server at a glance; this one is read through its own API so the numbers match the other pages. */
-  async function fetchFrom(req: FastifyRequest, h: HostRow | null, path: string) {
-    if (!h) {
-      const r = await app.inject({ method: 'GET', url: path, headers: { cookie: req.headers.cookie ?? '', ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) } });
-      if (r.statusCode !== 200) throw new Error(`${path}: HTTP ${r.statusCode}`);
-      return r.json();
-    }
-    const r = await http(`${h.url.replace(/\/$/, '')}${path}`, { headers: callerHeaders(req, h), timeout: 8000, insecure: true });
-    if (r.status !== 200) throw new Error(r.status === 401 ? 'Token refused' : `HTTP ${r.status}`);
-    return r.json();
-  }
-  async function sendTo(req: FastifyRequest, h: HostRow | null, method: 'POST' | 'PUT', path: string, body: unknown) {
-    if (!h) {
-      const r = await app.inject({ method, url: path, payload: body as object, headers: { 'x-trinity': '1', 'content-type': 'application/json', cookie: req.headers.cookie ?? '', ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) } });
-      if (r.statusCode >= 400) throw new Error(r.json<{ error?: string }>().error ?? `HTTP ${r.statusCode}`);
-      return r.json();
-    }
-    const r = await http(`${h.url.replace(/\/$/, '')}${path}`, { method, headers: { ...callerHeaders(req, h), 'content-type': 'application/json' }, body: JSON.stringify(body), timeout: 15000, insecure: true });
-    if (r.status >= 400) { let m = `HTTP ${r.status}`; try { m = r.json<{ error?: string }>().error ?? m; } catch { /* text */ } throw new Error(m); }
-    return r.json();
-  }
   const allTargets = () => [{ id: 'local', name: 'This server', h: null as HostRow | null }, ...(db.prepare('SELECT * FROM hosts ORDER BY name').all() as unknown as HostRow[]).map((h) => ({ id: String(h.id), name: h.name, h }))];
 
   interface Sched { id: number; name: string; cron: string; enabled: boolean; lastRun: number | null; lastStatus: string | null; next: number | null; action: { type: string; stacks?: string[] | 'all'; repo?: number } }
@@ -79,9 +60,9 @@ export default async function hostRoutes(app: FastifyInstance) {
   app.get('/api/hosts/backups', { preHandler: requireAuth({ role: 'operator', docker: true }) }, async (req) => Promise.all(allTargets().map(async (t) => {
     try {
       const [repos, scheds, st] = await Promise.all([
-        fetchFrom(req, t.h, '/api/backup/repos') as Promise<{ id: number; name: string; kind: string; location: string }[]>,
-        fetchFrom(req, t.h, '/api/schedules') as Promise<Sched[]>,
-        fetchFrom(req, t.h, '/api/stacks') as Promise<{ stacks: { name: string; dir: string | null }[] }>,
+        fetchFrom(app, req, t.h, '/api/backup/repos') as Promise<{ id: number; name: string; kind: string; location: string }[]>,
+        fetchFrom(app, req, t.h, '/api/schedules') as Promise<Sched[]>,
+        fetchFrom(app, req, t.h, '/api/stacks') as Promise<{ stacks: { name: string; dir: string | null }[] }>,
       ]);
       const backups = scheds.filter((x) => x.action.type === 'backup');
       const covered = new Set(backups.filter((x) => x.enabled).flatMap((x) => (x.action.stacks === 'all' ? st.stacks.map((y) => y.name) : x.action.stacks ?? [])));
@@ -97,20 +78,17 @@ export default async function hostRoutes(app: FastifyInstance) {
   app.post('/api/hosts/backups/apply', { preHandler: requireAuth({ role: 'admin', docker: true }) }, async (req) => {
     const b = parse(z.object({
       repo: z.number(), servers: z.array(z.string()).min(1).max(50), name: z.string().min(1).max(80), cron: z.string().min(1).max(100),
-      stop: z.boolean().default(true), keep: z.object({ daily: z.number().int().min(0), weekly: z.number().int().min(0), monthly: z.number().int().min(0) }),
+      stop: z.boolean().default(true), verify: z.boolean().default(false), keep: z.object({ daily: z.number().int().min(0), weekly: z.number().int().min(0), monthly: z.number().int().min(0) }),
     }), req.body);
-    const src = db.prepare('SELECT * FROM backup_repos WHERE id = ?').get(b.repo) as { name: string; kind: string; location: string; password: string; env: string } | undefined ?? fail(404, 'Repository not found');
+    const src = db.prepare('SELECT name FROM backup_repos WHERE id = ?').get(b.repo) as { name: string } | undefined ?? fail(404, 'Repository not found');
     const results = [];
     for (const t of allTargets().filter((x) => b.servers.includes(x.id))) {
       try {
-        let repoId = b.repo;
-        if (t.h) {
-          const there = await fetchFrom(req, t.h, '/api/backup/repos') as { id: number; name: string; kind: string; location: string }[];
-          repoId = there.find((r) => r.kind === src.kind && r.location === src.location)?.id
-            ?? (await sendTo(req, t.h, 'POST', '/api/backup/repos', { name: src.name, kind: src.kind, location: src.location, password: src.password, env: JSON.parse(src.env) }) as { id: number }).id;
-        }
-        await sendTo(req, t.h, 'POST', '/api/schedules', { name: b.name, cron: b.cron, enabled: true, action: { type: 'backup', stacks: 'all', repo: repoId, stop: b.stop, keep: b.keep } });
-        results.push({ id: t.id, name: t.name, ok: true });
+        const repoId = t.h ? await copyRepo(app, req, null, b.repo, t.h) : b.repo;
+        await sendTo(app, req, t.h, 'POST', '/api/schedules', { name: b.name, cron: b.cron, enabled: true, action: { type: 'backup', stacks: 'all', repo: repoId, stop: b.stop, keep: b.keep } });
+        let note: string | undefined;
+        if (b.verify) await sendTo(app, req, t.h, 'POST', '/api/schedules', { name: 'Test backups', cron: '0 5 * * 0', enabled: true, action: { type: 'verify', repo: repoId, full: true } }).catch(() => { note = 'done, but the weekly test needs Trinity 1.2 there'; });
+        results.push({ id: t.id, name: t.name, ok: true, note });
       } catch (e) { results.push({ id: t.id, name: t.name, ok: false, error: (e as Error).message }); }
     }
     audit({ userId: req.user!.id, username: req.user!.username, ip: req.ip, action: 'backup.apply_all', target: src.name, detail: { servers: b.servers } });
@@ -123,8 +101,8 @@ export default async function hostRoutes(app: FastifyInstance) {
     return Promise.all(targets.map(async (t) => {
       try {
         const [sys, st, info] = await Promise.all([
-          fetchFrom(req, t.h, '/api/system') as Promise<SystemResp>, fetchFrom(req, t.h, '/api/stacks') as Promise<StacksResp>,
-          (fetchFrom(req, t.h, '/api/docker/info') as Promise<InfoResp>).catch(() => null),
+          fetchFrom(app, req, t.h, '/api/system') as Promise<SystemResp>, fetchFrom(app, req, t.h, '/api/stacks') as Promise<StacksResp>,
+          (fetchFrom(app, req, t.h, '/api/docker/info') as Promise<InfoResp>).catch(() => null),
         ]);
         return { id: t.id, name: t.name, ok: true, ...summarize(sys, st, info) };
       } catch (e) { return { id: t.id, name: t.name, ok: false, error: (e as Error).message }; }
@@ -171,11 +149,24 @@ export default async function hostRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  /** Updates Trinity on another server; it restarts itself through a helper container there. */
+  app.post('/api/hosts/:id/update', { preHandler: requireAuth({ role: 'admin', docker: true }) }, async (req) => {
+    const h = getHost(Number((req.params as { id: string }).id)) ?? fail(404, 'Unknown server');
+    try {
+      const { stacks } = await fetchFrom(app, req, h, '/api/stacks') as { stacks: { name: string; self: boolean; composeFile: string | null; builds?: boolean }[] };
+      const self = stacks.find((s) => s.self) ?? fail(400, `${h.name} does not see its own stack, update it on that machine`);
+      if (!self.composeFile) fail(400, `Trinity on ${h.name} cannot reach its compose file, update it on that machine`);
+      await sendTo(app, req, h, 'POST', `/api/stacks/${encodeURIComponent(self.name)}/actions/update`, {});
+      audit({ userId: req.user!.id, username: req.user!.username, action: 'host.update', target: h.name, ip: req.ip });
+      return { builds: !!self.builds };
+    } catch (e) { if ((e as { statusCode?: number }).statusCode) throw e; return fail(502, (e as Error).message); }
+  });
+
   /** Status of every server for the Hosts page. */
   app.get('/api/hosts/status', admin, async () => {
     const rows = db.prepare('SELECT * FROM hosts ORDER BY name').all() as unknown as HostRow[];
     return Promise.all(rows.map(async (h) => {
-      try { return { id: h.id, ok: true, ...(await probe(h.url, h.token)) }; } catch (e) { return { id: h.id, ok: false, error: (e as Error).message }; }
+      try { const p = await probe(h.url, h.token); return { id: h.id, ok: true, ...p, outdated: cmpVersion(p.version, config.version) < 0 }; } catch (e) { return { id: h.id, ok: false, error: (e as Error).message }; }
     }));
   });
 }

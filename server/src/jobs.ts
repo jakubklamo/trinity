@@ -13,6 +13,12 @@ interface Job {
   id: string; title: string; stack?: string; userId?: number; username?: string;
   state: JobState; createdAt: number; startedAt?: number; finishedAt?: number; code?: number;
   output: string; run: (out: Out, signal: AbortSignal) => Promise<number>; listeners: Set<Listener>;
+  /** long and read-only for the host (backups, scans): runs next to the others in a slot of its own */
+  background: boolean;
+  /** restarts Trinity itself: runs only when nothing else does */
+  exclusive: boolean;
+  /** only waits for other tasks (moving a stack): takes no slot, or it would wait for itself */
+  coordinator: boolean;
   /** set for tasks that can be stopped while they run */
   abort?: AbortController;
   done: Promise<number>; resolve: (code: number) => void;
@@ -32,12 +38,12 @@ export const summary = (j: Job) => ({
 
 const announce = () => bus.emit('event', { type: 'jobs' });
 
-export function enqueue(o: { title: string; stack?: string; user?: { id: number; username: string }; stoppable?: boolean; run: (out: Out, signal: AbortSignal) => Promise<number> }) {
+export function enqueue(o: { title: string; stack?: string; user?: { id: number; username: string }; stoppable?: boolean; background?: boolean; exclusive?: boolean; coordinator?: boolean; run: (out: Out, signal: AbortSignal) => Promise<number> }) {
   let resolve!: (c: number) => void;
   const done = new Promise<number>((r) => { resolve = r; });
   const j: Job = {
     id: token(9), title: o.title, stack: o.stack, userId: o.user?.id, username: o.user?.username, state: 'queued', createdAt: Date.now(),
-    output: '', run: o.run, listeners: new Set(), done, resolve, abort: o.stoppable ? new AbortController() : undefined,
+    output: '', run: o.run, listeners: new Set(), done, resolve, background: !!o.background, exclusive: !!o.exclusive, coordinator: !!o.coordinator, abort: o.stoppable ? new AbortController() : undefined,
   };
   jobs.push(j);
   if (jobs.filter((x) => x.state === 'queued').length > 1 || jobs.some((x) => x.state === 'running')) j.output = 'Waiting in queue…\n';
@@ -46,14 +52,25 @@ export function enqueue(o: { title: string; stack?: string; user?: { id: number;
   return j;
 }
 
-function pump() {
-  const running = jobs.filter((j) => j.state === 'running');
-  if (running.length >= config.jobConcurrency) return;
+type Slot = Pick<Job, 'state' | 'stack' | 'background' | 'exclusive'> & { coordinator?: boolean };
+/** The next job that may start now, in queue order. */
+export function nextJob<T extends Slot>(all: T[], concurrency: number): T | undefined {
+  const running = all.filter((j) => j.state === 'running');
+  if (running.some((j) => j.exclusive)) return;
   const busy = new Set(running.map((j) => j.stack).filter(Boolean));
-  const next = jobs.find((j) => j.state === 'queued' && (!j.stack || !busy.has(j.stack)));
-  if (!next) return;
-  start(next);
-  pump();
+  const coordinated = running.some((j) => j.coordinator);
+  for (const j of all) {
+    if (j.state !== 'queued') continue;
+    if (j.exclusive && coordinated) continue; // the coordinator still has tasks to come, and they may be behind this one
+    if (j.exclusive) return running.length ? undefined : j; // nothing behind it may overtake, or it would wait forever
+    if (j.coordinator) return j;
+    if (j.stack && busy.has(j.stack)) continue;
+    if (running.filter((r) => !r.coordinator && r.background === j.background).length < (j.background ? 1 : concurrency)) return j;
+  }
+}
+
+function pump() {
+  for (let next = nextJob(jobs, config.jobConcurrency); next; next = nextJob(jobs, config.jobConcurrency)) start(next);
 }
 
 async function start(j: Job) {

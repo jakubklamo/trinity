@@ -15,6 +15,8 @@ import { MountBanner, useStacksMount, mountWarning } from './mount.tsx';
 import { DockerTabs } from './Resources.tsx';
 import { STACK_ACTIONS, useStackAction, statusLabel, PortLinks, allowed, type StackAction } from './actions.tsx';
 
+/** Newer images, or commits an update would pull. */
+const hasUpdate = (s: Stack) => s.updates > 0 || !!(s.git?.pullOnUpdate && s.git.behind);
 type Filter = 'all' | 'running' | 'stopped' | 'updates';
 interface UpdateStatus { running: boolean; lastRun: number; intervalHours: number; images: { ref: string; available: boolean; error: string | null }[] }
 
@@ -45,7 +47,7 @@ export default function Stacks() {
     if (q && !s.name.includes(q.toLowerCase()) && !s.services.some((x) => x.includes(q.toLowerCase())) && !s.folder.toLowerCase().includes(q.toLowerCase())) return false;
     if (filter === 'running') return s.status === 'running' || s.status === 'partial';
     if (filter === 'stopped') return s.status === 'stopped' || s.status === 'inactive';
-    if (filter === 'updates') return s.updates > 0;
+    if (filter === 'updates') return hasUpdate(s);
     return true;
   }), [data, q, filter, hidden, prefs.showHidden]);
   const EXTERNAL = '\u0000external';
@@ -57,7 +59,7 @@ export default function Stacks() {
 
   const all = data ? [...data.stacks.flatMap((s) => s.containers), ...data.standalone] : [];
   const running = all.filter((c) => c.state === 'running').length;
-  const withUpdates = data?.stacks.filter((s) => s.updates > 0).length ?? 0;
+  const withUpdates = data?.stacks.filter(hasUpdate).length ?? 0;
   const failedChecks = upd?.images.filter((i) => i.error) ?? [];
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -67,10 +69,9 @@ export default function Stacks() {
 
   const bulk = async (action: 'pull' | 'update', onlyUpdates: boolean) => {
     const n = onlyUpdates ? withUpdates : data?.stacks.filter((s) => s.composeFile && s.status !== 'inactive').length ?? 0;
-    const what = action === 'pull' ? 'Pull new images for' : 'Update and restart';
     const warn = action === 'update' && mount && !mount.ok;
     const body = <>Each stack becomes its own task in the queue and runs one after another. A snapshot is taken before each one.{warn && <div className="error-box" style={{ marginTop: 12 }}>{mountWarning(mount!)}</div>}</>;
-    if (!(await dialog.confirm(`${what} ${n} stack${n === 1 ? '' : 's'}?`, body, { confirm: warn ? 'Queue anyway' : 'Queue tasks', danger: !!warn }))) return;
+    if (!(await dialog.confirm(action === 'pull' ? `Pull new images for ${n} stack${n === 1 ? '' : 's'}?` : `Update and restart ${n} stack${n === 1 ? '' : 's'}?`, body, { confirm: warn ? 'Queue anyway' : 'Queue tasks', danger: !!warn }))) return;
     await task('POST', `/api/stacks-bulk/${action}`, { onlyUpdates });
   };
 
@@ -110,7 +111,7 @@ export default function Stacks() {
       <div className="filters">
         <div className="search"><Search /><input className="input" placeholder="Search stacks, services or folders" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="seg">
-          {(['all', 'running', 'stopped', 'updates'] as Filter[]).map((f) => <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>{f === 'updates' ? `Updates${withUpdates ? ` (${withUpdates})` : ''}` : f[0].toUpperCase() + f.slice(1)}</button>)}
+          {(['all', 'running', 'stopped', 'updates'] as Filter[]).map((f) => <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>{f === 'updates' ? `Updates${withUpdates ? ` (${withUpdates})` : ''}` : f === 'all' ? 'All' : f === 'running' ? 'Running' : 'Stopped'}</button>)}
         </div>
         <div className="seg" title="Layout">
           <button className={!compact ? 'active' : ''} onClick={() => setPrefs({ stacksCompact: false })} aria-label="Cards"><LayoutGrid width={14} /></button>
@@ -150,7 +151,7 @@ export default function Stacks() {
                   {small && <span className="dim mono" style={{ fontSize: 11.5 }}>{up}</span>}
                   {hidden.includes(s.name) && <span className="pill" title="Hidden from the list"><EyeOff width={11} /></span>}
                   {s.self && <span className="pill" title="Trinity runs in this stack. It can be updated, not stopped."><ShieldCheck width={11} />Trinity</span>}
-                  {s.updates > 0 && <span className="pill update" title="Newer images are available"><ArrowUpCircle width={11} />update</span>}
+                  {hasUpdate(s) && <span className="pill update" title={s.updates ? 'Newer images are available' : 'New commits in Git'}><ArrowUpCircle width={11} />update</span>}
                   {!s.managed && !small && <span className="pill" title={s.dir ?? 'compose files not reachable'}><ExternalLink width={11} />external</span>}
                   {(
                     <div onClick={(e) => e.stopPropagation()}>

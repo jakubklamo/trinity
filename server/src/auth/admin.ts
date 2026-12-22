@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { db, audit, settings } from '../db.ts';
+import { db, audit, auditDays, settings } from '../db.ts';
 import { notify } from '../notify/notify.ts';
 import { parse, z } from '../validate.ts';
 import { fail, hashPassword, tempPassword } from '../util.ts';
@@ -12,6 +12,9 @@ const adminCount = () => (db.prepare("SELECT COUNT(*) n FROM users WHERE role = 
 export default async function adminRoutes(app: FastifyInstance) {
   const admin = { preHandler: requireAuth({ role: 'admin' }) };
   const who = (req: { user?: UserRow; ip: string }) => ({ userId: req.user?.id, username: req.user?.username, ip: req.ip });
+
+  /** Other admins can manage everyone but the owner: otherwise they could take the account over and become the owner. */
+  const notOwner = (req: { user?: UserRow }, u: UserRow) => { if (isOwner(u) && u.id !== req.user!.id) fail(403, 'Only the owner can change the owner account', 'FORBIDDEN'); };
 
   app.get('/api/users', admin, async () => (db.prepare('SELECT * FROM users ORDER BY id').all() as unknown as UserRow[]).map(publicUser));
 
@@ -32,6 +35,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     const b = parse(z.object({ role: role.optional(), envAccess: z.boolean().optional(), dockerAccess: z.boolean().optional(), shellAccess: z.boolean().optional(), disabled: z.boolean().optional() }), req.body);
     const u = getUser(id) ?? fail(404, 'User not found');
     if (b.shellAccess !== undefined && !isOwner(req.user!)) fail(403, 'Only the owner (the first admin) gives shell access', 'FORBIDDEN');
+    notOwner(req, u);
     const demoting = u.role === 'admin' && ((b.role && b.role !== 'admin') || b.disabled);
     if (demoting && adminCount() <= 1) fail(400, 'At least one active admin must remain');
     if (b.role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role, id);
@@ -49,6 +53,7 @@ export default async function adminRoutes(app: FastifyInstance) {
   app.post('/api/users/:id/reset-password', admin, async (req) => {
     const id = Number((req.params as { id: string }).id);
     const u = getUser(id) ?? fail(404, 'User not found');
+    notOwner(req, u);
     const pw = tempPassword();
     db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?').run(await hashPassword(pw), id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
@@ -60,6 +65,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     const id = Number((req.params as { id: string }).id);
     const u = getUser(id) ?? fail(404, 'User not found');
     if (id === req.user!.id) fail(400, 'Manage your own two-factor in your account settings');
+    notOwner(req, u);
     db.prepare('UPDATE users SET totp_secret = NULL, totp_pending = NULL WHERE id = ?').run(id);
     db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(id);
     db.prepare('DELETE FROM recovery_codes WHERE user_id = ?').run(id);
@@ -73,6 +79,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     const id = Number((req.params as { id: string }).id);
     const u = getUser(id) ?? fail(404, 'User not found');
     if (id === req.user!.id) fail(400, 'You cannot delete yourself');
+    notOwner(req, u);
     if (u.role === 'admin' && adminCount() <= 1) fail(400, 'At least one active admin must remain');
     db.prepare('DELETE FROM users WHERE id = ?').run(id);
     audit({ ...who(req), action: 'user.delete', target: u.username });
@@ -80,12 +87,15 @@ export default async function adminRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.get('/api/settings', admin, async () => ({ requireMfaAll: settings.get('require_mfa_all', false) }));
+  const current = () => ({ requireMfaAll: settings.get('require_mfa_all', false), versionCheck: settings.get('version_check', true), auditDays: auditDays() });
+  app.get('/api/settings', admin, async () => current());
   app.patch('/api/settings', admin, async (req) => {
-    const b = parse(z.object({ requireMfaAll: z.boolean().optional() }), req.body);
+    const b = parse(z.object({ requireMfaAll: z.boolean().optional(), versionCheck: z.boolean().optional(), auditDays: z.union([z.literal(0), z.number().int().min(30).max(3650)]).optional() }), req.body);
     if (b.requireMfaAll !== undefined) settings.set('require_mfa_all', b.requireMfaAll);
+    if (b.versionCheck !== undefined) settings.set('version_check', b.versionCheck);
+    if (b.auditDays !== undefined) settings.set('audit_days', b.auditDays);
     audit({ ...who(req), action: 'settings.update', detail: b });
-    return { requireMfaAll: settings.get('require_mfa_all', false) };
+    return current();
   });
 
   app.get('/api/audit', admin, async (req) => {

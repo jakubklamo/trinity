@@ -6,9 +6,9 @@ import { createHash, createPublicKey, randomBytes, verify as cryptoVerify } from
 type Jwk = Record<string, unknown> & { kid?: string };
 import { db, settings, audit } from '../db.ts';
 import { parse, z } from '../validate.ts';
-import { fail } from '../util.ts';
+import { fail, sha256 } from '../util.ts';
 import { http } from '../http.ts';
-import { requireAuth, startSession, loadSession } from './sessions.ts';
+import { COOKIE, requireAuth, startSession, loadSession, requireFresh } from './sessions.ts';
 import { createUser, getUser, getUserByName, hasMfa, isOwner, type Role, type UserRow } from './users.ts';
 
 export interface OidcConf {
@@ -66,6 +66,7 @@ async function verifyIdToken(token: string, d: Discovery, c: OidcConf, nonce: st
   return claims;
 }
 
+const STATE_COOKIE = `${COOKIE}_sso`;
 const flows = new Map<string, { verifier: string; nonce: string; at: number; link?: number }>();
 const redirectUri = (req: FastifyRequest) => {
   const pub = settings.get<string>('public_url', '');
@@ -126,12 +127,25 @@ export default async function oidcRoutes(app: FastifyInstance) {
   app.get('/api/auth/oidc/start', async (req, reply: FastifyReply) => {
     const c = conf();
     if (!c?.enabled) return fail(404, 'Single sign-on is off');
+    const q = req.query as { link?: string; home?: string };
+    const isLink = q.link === '1';
+    // the provider sends the browser back to the public address, so start there: the cookie below has to be there too
+    const home = new URL(redirectUri(req));
+    // (once: a proxy that rewrites Host would never match)
+    if (q.home !== '1' && home.host !== String(req.headers['x-forwarded-host'] ?? req.headers.host)) return reply.redirect(`${home.origin}/api/auth/oidc/start?home=1${isLink ? '&link=1' : ''}`);
     const d = await discover(c.issuer);
     let link: number | undefined;
-    if ((req.query as { link?: string }).link === '1') { loadSession(req); if (!req.user || !req.session?.mfa_ok) return fail(401, 'Sign in first'); link = req.user.id; }
+    if (isLink) {
+      loadSession(req);
+      if (!req.user || !req.session?.mfa_ok) return reply.redirect(`/?sso_error=${encodeURIComponent(`Sign in at ${home.origin} first, then connect single sign-on there`)}`);
+      requireFresh(req);
+      link = req.user.id;
+    }
     const state = b64u(randomBytes(18)), verifier = b64u(randomBytes(32)), nonce = b64u(randomBytes(18));
     for (const [k, f] of flows) if (f.at < Date.now() - 600_000) flows.delete(k);
     flows.set(state, { verifier, nonce, at: Date.now(), link });
+    // ties the answer to this browser, so nobody can be signed in to somebody else's account with a prepared link; lax: it comes back from another site
+    reply.setCookie(STATE_COOKIE, sha256(state), { path: '/api/auth/oidc', httpOnly: true, sameSite: 'lax', secure: req.protocol === 'https', maxAge: 600 });
     const u = new URL(d.authorization_endpoint);
     u.search = new URLSearchParams({
       response_type: 'code', client_id: c.clientId, redirect_uri: redirectUri(req), scope: 'openid profile email groups', state, nonce,
@@ -143,8 +157,9 @@ export default async function oidcRoutes(app: FastifyInstance) {
   app.get('/api/auth/oidc/callback', async (req, reply: FastifyReply) => {
     const q = req.query as { code?: string; state?: string; error?: string; error_description?: string };
     const back = (err: string) => reply.redirect(`/?sso_error=${encodeURIComponent(err)}`);
-    const flow = q.state ? flows.get(q.state) : undefined;
-    if (q.state) flows.delete(q.state);
+    const flow = q.state && req.cookies[STATE_COOKIE] === sha256(q.state) ? flows.get(q.state) : undefined;
+    if (flow) flows.delete(q.state!);
+    reply.clearCookie(STATE_COOKIE, { path: '/api/auth/oidc' });
     if (q.error) return back(q.error_description || q.error);
     if (!flow || !q.code || flow.at < Date.now() - 600_000) return back('The sign-in took too long or was started elsewhere. Try again.');
     const c = conf();

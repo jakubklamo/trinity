@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import { Plus, Trash2, Pencil, Network, Copy, KeyRound, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, Pencil, Network, Copy, KeyRound, CheckCircle2, ArrowUpCircle } from 'lucide-react';
 import { api } from '../../api.ts';
 import { useApi } from '../../hooks.ts';
 import { useDialog, useToast, Modal } from '../../ui/Feedback.tsx';
 import { AsyncButton, Empty, Skeleton, Dot } from '../../ui/Bits.tsx';
 
 interface Host { id: number; name: string; url?: string }
-interface Status { id: number; ok: boolean; error?: string; warning?: string; version?: string; docker?: string | null; hostname?: string | null; containers?: { running: number; total: number } | null }
+interface Status { id: number; ok: boolean; error?: string; warning?: string; version?: string; outdated?: boolean; docker?: string | null; hostname?: string | null; containers?: { running: number; total: number } | null }
 
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 export default function Servers() {
   const { data, reload } = useApi<{ agent: boolean; hosts: Host[] }>('/api/hosts');
   const { data: status, reload: reloadStatus } = useApi<Status[]>('/api/hosts/status');
+  const { data: release } = useApi<{ version: string }>('/api/release');
   const dialog = useDialog();
+  const toast = useToast();
   const [edit, setEdit] = useState<Partial<Host> | null>(null);
   return (
     <div className="col" style={{ gap: 18 }}>
@@ -32,8 +34,17 @@ export default function Servers() {
             return (
               <tr key={h.id}>
                 <td><span className="row"><Dot state={!s ? 'unknown' : s.ok ? 'running' : 'error'} /><span><b style={{ fontWeight: 500 }}>{h.name}</b><div className="dim mono" style={{ fontSize: 11 }}>{h.url}</div></span></span></td>
-                <td className="dim" style={{ fontSize: 12 }}>{!s ? 'checking…' : !s.ok ? <span style={{ color: 'var(--danger)' }}>{s.error}</span> : s.warning ? <span style={{ color: 'var(--warn)' }}>{s.warning}</span> : `${s.hostname} · Docker ${s.docker} · ${s.containers?.running}/${s.containers?.total} running · Trinity ${s.version}`}</td>
+                <td className="dim" style={{ fontSize: 12 }}>{!s ? 'checking…' : !s.ok ? <span style={{ color: 'var(--danger)' }}>{s.error}</span> : s.warning ? <span style={{ color: 'var(--warn)' }}>{s.warning}</span> : `${s.hostname} · Docker ${s.docker} · ${s.containers?.running}/${s.containers?.total} running · Trinity ${s.version}`}
+                  {s?.outdated && <div style={{ color: 'var(--warn)', marginTop: 3 }}>Older than this Trinity ({release?.version}); newer features may not work there.</div>}</td>
                 <td className="actions">
+                  {s?.outdated && <AsyncButton className="btn sm" onClick={async () => {
+                    if (!(await dialog.confirm(`Update Trinity on ${h.name}?`, 'It restarts there and is unreachable for a moment. Its other stacks keep running.', { confirm: 'Update' }))) return;
+                    try {
+                      const r = await api.post<{ builds: boolean }>(`/api/hosts/${h.id}/update`);
+                      toast.info(r.builds ? `${h.name} builds Trinity from its own source code: pull the new code there first, otherwise the version stays the same` : `${h.name} is updating, check again in a minute`);
+                      setTimeout(reloadStatus, 60_000);
+                    } catch (e) { toast.error(e); }
+                  }}><ArrowUpCircle />Update</AsyncButton>}
                   <button className="btn sm ghost icon" onClick={() => setEdit(h)}><Pencil /></button>
                   <button className="btn sm ghost icon" onClick={async () => { if (await dialog.confirm(`Remove ${h.name}?`, 'Trinity on that machine keeps running; it is just no longer managed from here.', { confirm: 'Remove', danger: true })) { await api.del(`/api/hosts/${h.id}`); reload(); reloadStatus(); } }}><Trash2 /></button>
                 </td>

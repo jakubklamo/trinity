@@ -13,13 +13,14 @@ export interface Stack {
   name: string; dir: string | null; composeFile: string | null; managed: boolean;
   status: 'running' | 'partial' | 'stopped' | 'inactive'; services: string[]; containers: Container[]; hasEnv: boolean; updatedAt?: number;
   snapshots?: number; folder: string; self: boolean; updates: number;
+  git?: { branch: string; commit: string | null; behind: number; pullOnUpdate: boolean };
 }
 export interface Snapshot {
   id: string; stack: string; kind: 'manual' | 'auto'; note: string | null; createdAt: number; createdBy: string | null;
-  files: string[]; images: { service: string; ref: string; imageId: string; tag: string }[]; size: number;
+  files: string[]; images: { service: string; ref: string; imageId: string; tag: string }[]; size: number; commit?: string | null;
 }
 export interface Tile {
-  id: string; type: 'app' | 'note' | 'clock' | 'search' | 'system' | 'container' | 'stack' | 'links' | 'integration' | 'monitors' | 'top' | 'machine' | 'weather';
+  id: string; type: 'app' | 'note' | 'clock' | 'search' | 'system' | 'container' | 'stack' | 'links' | 'integration' | 'monitors' | 'top' | 'machine' | 'weather' | 'ups';
   w?: number; h?: number; title?: string; url?: string; icon?: string; description?: string; ping?: boolean; pingUrl?: string;
   text?: string; engine?: string; timezone?: string; container?: string; stack?: string; newTab?: boolean;
   links?: { title: string; url: string }[];

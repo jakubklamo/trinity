@@ -18,6 +18,11 @@ const KNOWN: [string, RegExp, number][] = [
   ['netdata', /netdata\/netdata/, 19999], ['traefik', /(^|\/)traefik$/, 8080], ['healthchecks', /healthchecks/, 8000], ['technitium', /technitium\/dns-server/, 5380],
   ['octoprint', /octoprint/, 80], ['ollama', /ollama\/ollama/, 11434], ['grafana', /grafana\/grafana/, 3000], ['prometheus', /prom\/prometheus/, 9090],
   ['beszel', /henrygd\/beszel(?!-agent)/, 8090], ['mealie', /mealie/, 9000], ['vikunja', /vikunja/, 3456], ['freshrss', /freshrss/, 80],
+  ['jellystat', /jellystat/, 3000], ['tdarr', /tdarr$/, 8265], ['autobrr', /autobrr/, 7474], ['slskd', /slskd/, 5030], ['kavita', /kavita/, 5000], ['romm', /rommapp\/romm/, 8080], ['crafty', /crafty-4/, 8443],
+  ['npm', /nginx-proxy-manager/, 81], ['wgeasy', /wg-easy/, 51821], ['netalertx', /netalertx/, 20212], ['speedtest', /speedtest-tracker/, 80], ['myspeed', /myspeed/, 5216], ['zabbix', /zabbix-web/, 8080],
+  ['authentik', /goauthentik\/server/, 9000], ['umami', /umami/, 3000], ['jenkins', /jenkins\/jenkins/, 8080], ['photoprism', /photoprism/, 2342], ['miniflux', /miniflux/, 8080], ['karakeep', /karakeep$/, 3000],
+  ['linkwarden', /linkwarden/, 3000], ['tandoor', /vabene1111\/recipes/, 80], ['grocy', /grocy/, 80], ['homebox', /homebox/, 7745], ['firefly', /fireflyiii\/core/, 8080], ['wallos', /wallos/, 80],
+  ['traccar', /traccar/, 8082], ['spoolman', /spoolman/, 8000], ['kopia', /kopia\/kopia/, 51515],
 ];
 
 export interface Detected { type: string; container: string; stack?: string; url: string; config: Record<string, string> }

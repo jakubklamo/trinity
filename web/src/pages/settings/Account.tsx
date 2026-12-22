@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { tr } from '../../i18n.ts';
 import { KeyRound, Smartphone, Trash2, Plus, Monitor, LifeBuoy, Fingerprint } from 'lucide-react';
 import { api } from '../../api.ts';
 import { useApi } from '../../hooks.ts';
@@ -11,7 +12,7 @@ import { Avatar } from '../../ui/Avatar.tsx';
 import { Camera } from 'lucide-react';
 
 export default function Account() {
-  const { me, refresh } = useAuth();
+  const { me, refresh, confirmed } = useAuth();
   const u = me!.user;
   const toast = useToast();
   const dialog = useDialog();
@@ -33,7 +34,7 @@ export default function Account() {
 
       <div className="card">
         <div className="card-head"><KeyRound width={16} /><h3 className="grow">Two-factor authentication</h3>
-          <span className={`pill${mfaCount ? ' solid' : ''}`}>{mfaCount ? 'enabled' : u.mfa.required ? 'required' : 'off'}</span>
+          <span className={`pill${mfaCount ? ' solid' : ''}`}>{tr(mfaCount ? 'enabled' : u.mfa.required ? 'required' : 'off')}</span>
         </div>
         <div className="card-body col" style={{ gap: 14 }}>
           {u.mfa.required && <div className="dim" style={{ fontSize: 13 }}>Two-factor is mandatory for your account; the last method cannot be removed.</div>}
@@ -43,7 +44,7 @@ export default function Account() {
             {u.mfa.totp
               ? <AsyncButton className="btn sm danger" disabled={lastFactor} title={lastFactor ? 'Add a passkey first' : undefined} onClick={async () => {
                   if (!(await dialog.confirm('Remove authenticator app?', 'Codes from your app will stop working.', { confirm: 'Remove', danger: true }))) return;
-                  try { await api.del('/api/account/totp'); refresh(); } catch (e) { toast.error(e); }
+                  try { await confirmed(() => api.del('/api/account/totp')); refresh(); } catch (e) { toast.error(e); }
                 }}><Trash2 />Remove</AsyncButton>
               : <button className="btn sm" onClick={() => setModal('totp')}><Plus />Set up</button>}
           </div>
@@ -60,7 +61,7 @@ export default function Account() {
                 <td className="dim hide-sm">{p.lastUsedAt ? `used ${ago(p.lastUsedAt)}` : 'never used'}</td>
                 <td className="actions"><AsyncButton className="btn sm ghost icon" disabled={lastFactor && !u.mfa.totp} onClick={async () => {
                   if (!(await dialog.confirm(`Remove passkey “${p.name}”?`, undefined, { confirm: 'Remove', danger: true }))) return;
-                  try { await api.del(`/api/account/passkeys/${encodeURIComponent(p.id)}`); reloadPk(); refresh(); } catch (e) { toast.error(e); }
+                  try { await confirmed(() => api.del(`/api/account/passkeys/${encodeURIComponent(p.id)}`)); reloadPk(); refresh(); } catch (e) { toast.error(e); }
                 }}><Trash2 /></AsyncButton></td>
               </tr>
             ))}</tbody></table>
@@ -72,7 +73,7 @@ export default function Account() {
                 <span className="row"><LifeBuoy width={18} /><span><b style={{ fontWeight: 500 }}>Recovery codes</b><div className="dim" style={{ fontSize: 12 }}>One-time codes for when you lose your device</div></span></span>
                 <AsyncButton className="btn sm" onClick={async () => {
                   if (!(await dialog.confirm('Generate new recovery codes?', 'Your old codes stop working.', { confirm: 'Generate' }))) return;
-                  try { setCodes((await api.post<{ recoveryCodes: string[] }>('/api/account/recovery-codes')).recoveryCodes); } catch (e) { toast.error(e); }
+                  try { const r = await confirmed(() => api.post<{ recoveryCodes: string[] }>('/api/account/recovery-codes')); if (r) setCodes(r.recoveryCodes); } catch (e) { toast.error(e); }
                 }}>Regenerate</AsyncButton>
               </div>
             </>
@@ -180,7 +181,7 @@ function squareImage(file: File, size: number) {
 
 /** Connect this account to the single sign-on provider (only shown when an admin set one up). */
 function SsoCard() {
-  const { me, refresh } = useAuth();
+  const { me, refresh, elevate } = useAuth();
   const { data } = useApi<{ enabled: boolean; label: string }>('/api/auth/oidc');
   const toast = useToast();
   useEffect(() => {
@@ -196,7 +197,7 @@ function SsoCard() {
         <span className="grow dim" style={{ fontSize: 13 }}>{me!.user.sso ? `Connected: you can sign in with ${data.label}.` : `Connect ${data.label} to sign in with it.`}</span>
         {me!.user.sso
           ? <AsyncButton className="btn" onClick={async () => { await api.del('/api/auth/oidc/link'); await refresh(); toast.ok('Disconnected'); }}>Disconnect</AsyncButton>
-          : <a className="btn primary" href="/api/auth/oidc/start?link=1">Connect</a>}
+          : <AsyncButton className="btn primary" onClick={async () => { if (await elevate()) location.href = '/api/auth/oidc/start?link=1'; }}>Connect</AsyncButton>}
       </div>
     </div>
   );

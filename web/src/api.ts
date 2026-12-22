@@ -1,4 +1,5 @@
 import { currentHost, subscribeHost } from './host.ts';
+import { tr } from './i18n.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -25,7 +26,7 @@ async function raw(method: string, path: string, body?: unknown, signal?: AbortS
   if (!res.ok) {
     let msg = res.statusText, code: string | undefined;
     try { const j = await res.json(); msg = j.error ?? msg; code = j.code; } catch { /* not json */ }
-    const err = new ApiError(res.status, msg, code);
+    const err = new ApiError(res.status, tr(msg), code);
     if (res.status === 401 && path !== '/api/auth/me' && !path.startsWith('/api/auth/')) authListeners.forEach((l) => l(err));
     if (code === 'SETUP_REQUIRED') authListeners.forEach((l) => l(err));
     throw err;

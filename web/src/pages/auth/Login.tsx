@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { KeyRound, ArrowRight, Smartphone, LifeBuoy, Fingerprint } from 'lucide-react';
 import { api } from '../../api.ts';
+import LangPicker from '../../ui/LangPicker.tsx';
+import { tr } from '../../i18n.ts';
 import { useAuth } from '../../auth.tsx';
 import { Mark } from '../../ui/Logo.tsx';
 import { Spinner } from '../../ui/Bits.tsx';
@@ -14,8 +16,9 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth">
       <div className="card auth-card ticks enter">
-        <div className="logo"><Mark size={64} /><b>TRINITY</b></div>
+        <div className="logo"><Mark size={64} live /><b>TRINITY</b></div>
         {children}
+        <LangPicker small />
       </div>
     </div>
   );
@@ -37,7 +40,7 @@ export default function Login() {
     api.get<{ enabled: boolean; label: string }>('/api/auth/oidc').then(setSso).catch(() => {});
     const q = new URLSearchParams(location.search);
     const e = q.get('sso_error');
-    if (e) setErr(e);
+    if (e) setErr(tr(e));
     if (q.get('sso') === 'mfa') api.get<Methods>('/api/auth/mfa/methods').then((m) => { setMethods(m); setStep('mfa'); setRecovery(!m.totp && !m.passkey); }).catch(() => {});
     if (e || q.get('sso')) history.replaceState(null, '', '/');
   }, []);

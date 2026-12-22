@@ -15,6 +15,8 @@ import { Beats } from '../../ui/Chart.tsx';
 const LOCAL = '?host=local';
 import { usePrefs } from '../../prefs.ts';
 import { statusDot, pctText, type Monitor } from '../monitor/shared.tsx';
+import { powerDot, powerText, type Power as PowerData } from '../monitor/Power.tsx';
+import { locale, tr } from '../../i18n.ts';
 
 export const TILE_TYPES: { type: Tile['type']; label: string; w: number; h: number; hint: string }[] = [
   { type: 'app', label: 'App / link', w: 1, h: 1, hint: 'A service with icon and live status' },
@@ -28,6 +30,7 @@ export const TILE_TYPES: { type: Tile['type']; label: string; w: number; h: numb
   { type: 'monitors', label: 'Monitors', w: 2, h: 2, hint: 'Uptime of a group of monitors' },
   { type: 'weather', label: 'Weather', w: 2, h: 1, hint: 'Now and the next days (Open-Meteo)' },
   { type: 'machine', label: 'Machine', w: 1, h: 1, hint: 'Is it on? Wake it with Wake-on-LAN' },
+  { type: 'ups', label: 'UPS', w: 1, h: 1, hint: 'Battery and mains power' },
   { type: 'top', label: 'Top containers', w: 2, h: 2, hint: 'What uses the most memory or CPU right now' },
   { type: 'integration', label: 'Integration', w: 2, h: 2, hint: 'qBittorrent, Jellyfin, Plex, Sonarr, Pi-hole…' },
 ];
@@ -59,7 +62,7 @@ export function TileBody({ t, status, editing }: { t: Tile; status?: Status; edi
     case 'clock': return <ClockTile t={t} />;
     case 'system': return <SystemTile tall={(t.h ?? 1) > 1} />;
     case 'search': return <SearchTile t={t} editing={editing} />;
-    case 'note': return <div className="note-tile" style={{ minHeight: 0, display: 'flex', flexDirection: 'column' }}>{t.title && <div className="t">{t.title}</div>}<div className="x">{t.text}</div></div>;
+    case 'note': return <div className="note-tile" style={{ minHeight: 0, display: 'flex', flexDirection: 'column' }}>{t.title && <div className="t">{tr(t.title)}</div>}<div className="x">{tr(t.text ?? '')}</div></div>;
     case 'links': return (
       <div className="links-tile" style={{ overflow: 'auto' }}>
         {t.title && <div className="label" style={{ marginBottom: 6 }}>{t.title}</div>}
@@ -72,6 +75,7 @@ export function TileBody({ t, status, editing }: { t: Tile; status?: Status; edi
     case 'monitors': return <MonitorsTile t={t} />;
     case 'top': return <TopTile t={t} />;
     case 'machine': return <MachineTile t={t} />;
+    case 'ups': return <UpsTile t={t} />;
     case 'weather': return <WeatherTile t={t} />;
     default: return <span className="dim">Unknown tile</span>;
   }
@@ -104,12 +108,11 @@ function AppTile({ t, st }: { t: Tile; st?: Status[string] }) {
 function ClockTile({ t }: { t: Tile }) {
   const now = useNow(1000);
   const opts: Intl.DateTimeFormatOptions = t.timezone ? { timeZone: t.timezone } : {};
-  const time = now.toLocaleTimeString(undefined, { ...opts, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const sec = now.toLocaleTimeString(undefined, { ...opts, second: '2-digit' }).slice(-2);
+  const time = now.toLocaleTimeString(locale, { ...opts, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return (
     <div className="clock-tile" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%' }}>
-      <div className="time">{time}<small>:{sec.padStart(2, '0')}</small></div>
-      <div className="date">{now.toLocaleDateString(undefined, { ...opts, weekday: 'long', day: 'numeric', month: 'short' })}{t.title ? ` · ${t.title}` : ''}</div>
+      <div className="time">{time}<small>:{String(now.getSeconds()).padStart(2, '0')}</small></div>
+      <div className="date">{now.toLocaleDateString(locale, { ...opts, weekday: 'long', day: 'numeric', month: 'short' })}{t.title ? ` · ${t.title}` : ''}</div>
     </div>
   );
 }
@@ -174,6 +177,18 @@ function ContainerTile({ t, editing }: { t: Tile; editing: boolean }) {
   );
 }
 
+function UpsTile({ t }: { t: Tile }) {
+  const { data: p } = useApi<PowerData>('/api/ups', { interval: 15_000 });
+  const u = p?.ups;
+  return (
+    <Link to="/monitor/ups" className="col" style={{ gap: 3, height: '100%', justifyContent: 'center' }}>
+      <div className="row"><b className="ellipsis grow" style={{ fontWeight: 500 }}>{t.title || 'UPS'}</b><Dot state={p?.enabled ? powerDot(p) : 'inactive'} /></div>
+      {u?.charge != null && <div className="meter" style={{ gridTemplateColumns: '1fr auto' }}><div className="bar"><i style={{ width: `${u.charge}%` }} /></div><span>{u.charge}%</span></div>}
+      <div className="dim ellipsis" style={{ fontSize: 11.5 }}>{!p ? '…' : !p.enabled ? 'not set up' : p.error ?? `${powerText(u)}${u?.runtime != null ? ` · ${duration(u.runtime)}` : ''}`}</div>
+    </Link>
+  );
+}
+
 function StackTile({ t }: { t: Tile }) {
   const data = useStacks();
   const s = data?.stacks.find((x) => x.name === t.stack);
@@ -206,10 +221,10 @@ function WeatherTile({ t }: { t: Tile }) {
       <div className="row" style={{ gap: 14 }}>
         <Icon width={28} height={28} strokeWidth={1.4} />
         <div><div className="weather-temp">{Math.round(data.now.temp)}{deg}</div><div className="dim" style={{ fontSize: 12 }}>{label} · {t.title || data.place}</div></div>
-        {wide && <div className="dim grow" style={{ fontSize: 11.5, textAlign: 'right', lineHeight: 1.6 }}>feels {Math.round(data.now.feels)}{deg}<br />{data.now.humidity}% · wind {Math.round(data.now.wind)} {data.units === 'f' ? 'mph' : 'km/h'}</div>}
+        {wide && <div className="dim grow" style={{ fontSize: 11.5, textAlign: 'right', lineHeight: 1.6 }}><div>feels {Math.round(data.now.feels)}{deg}</div><div>{data.now.humidity}% · wind {Math.round(data.now.wind)} {data.units === 'f' ? 'mph' : 'km/h'}</div></div>}
       </div>
       {wide && <div className="weather-days">{data.days.slice(1, 5).map((d) => { const [, l, I] = wmo(d.code); return (
-        <div key={d.date} title={`${l}, rain ${d.rain}%`}><span className="dim">{new Date(d.date).toLocaleDateString(undefined, { weekday: 'short' })}</span><I width={13} height={13} strokeWidth={1.6} /><span>{Math.round(d.max)}{deg}<span className="dim"> {Math.round(d.min)}{deg}</span></span></div>
+        <div key={d.date} title={`${l}, rain ${d.rain}%`}><span className="dim">{new Date(d.date).toLocaleDateString(locale, { weekday: 'short' })}</span><I width={13} height={13} strokeWidth={1.6} /><span>{Math.round(d.max)}{deg}<span className="dim"> {Math.round(d.min)}{deg}</span></span></div>
       ); })}</div>}
     </div>
   );

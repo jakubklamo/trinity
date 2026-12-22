@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../../i18n.ts';
 import { Pencil, Pause, Play } from 'lucide-react';
 import { api } from '../../api.ts';
 import { useApi, useLive } from '../../hooks.ts';
@@ -46,7 +47,7 @@ export default function MonitorDetail({ id }: { id: number }) {
         {(['24h', '7d', '30d', '90d'] as const).map((k) => (
           <div key={k} className="card card-body">
             <div className="label">Uptime {k}</div>
-            <div className="stat" style={{ marginTop: 8 }}><b>{pctText(m.uptimes[k].uptime)}</b><span>{m.uptimes[k].ping != null ? `avg ${m.uptimes[k].ping} ms` : ''}</span></div>
+            <div className="stat" style={{ marginTop: 8 }}><b>{pctText(m.uptimes[k].uptime)}</b><span>{m.uptimes[k].ping != null ? t('avg {0} ms', [m.uptimes[k].ping]) : ''}</span></div>
           </div>
         ))}
       </div>

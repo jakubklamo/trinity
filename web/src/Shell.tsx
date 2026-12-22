@@ -12,12 +12,13 @@ import { LayoutGrid, Boxes, Settings, LogOut, UserRound, Menu as MenuIcon, Chevr
 import { useAuth } from './auth.tsx';
 import { useApi } from './hooks.ts';
 import { Mark } from './ui/Logo.tsx';
+import { tr } from './i18n.ts';
 import Bell from './ui/Bell.tsx';
 import { Avatar } from './ui/Avatar.tsx';
 import { Menu, Dot } from './ui/Bits.tsx';
 import type { Board, Stack } from './types.ts';
 
-const LABELS: Record<string, string> = { apps: 'Apps', domains: 'Domains', images: 'Images', volumes: 'Volumes', networks: 'Networks', map: 'Network map', terminal: 'Terminal', automation: 'Automation', backups: 'Backups', monitor: 'Monitor', metrics: 'Metrics', 'status-pages': 'Status pages', docker: 'Docker', stacks: 'Stacks', containers: 'Containers', settings: 'Settings', board: 'Dashboard', new: 'New stack', compose: 'Compose', env: '.env', logs: 'Logs', snapshots: 'Snapshots', info: 'Details', stats: 'Usage', users: 'Users', system: 'System', servers: 'Servers', sso: 'Single sign-on', smtp: 'SMTP', notifications: 'Notifications', appearance: 'Appearance', integrations: 'Integrations' };
+const LABELS: Record<string, string> = { apps: 'Apps', domains: 'Domains', images: 'Images', volumes: 'Volumes', networks: 'Networks', map: 'Network map', terminal: 'Terminal', automation: 'Automation', backups: 'Backups', monitor: 'Monitor', metrics: 'Metrics', 'status-pages': 'Status pages', docker: 'Docker', stacks: 'Stacks', containers: 'Containers', settings: 'Settings', board: 'Dashboard', new: 'New stack', compose: 'Compose', env: '.env', logs: 'Logs', snapshots: 'Snapshots', info: 'Details', stats: 'Usage', users: 'Users', system: 'System', limits: 'Limits', git: 'Git', ups: 'UPS', servers: 'Servers', sso: 'Single sign-on', smtp: 'SMTP', notifications: 'Notifications', appearance: 'Appearance', integrations: 'Integrations' };
 
 function Crumbs() {
   const { pathname } = useLocation();
@@ -52,11 +53,12 @@ function Palette({ onClose }: { onClose: () => void }) {
   const items = useMemo(() => {
     const all = [
       ...(boards ?? []).map((b) => ({ label: b.name, hint: 'Board', to: `/board/${b.id}`, icon: <LayoutGrid /> })),
-      ...(stacks?.stacks ?? []).map((s) => ({ label: s.name, hint: `Stack · ${s.status}`, to: `/docker/stacks/${s.name}`, icon: <Dot state={s.status} /> })),
+      ...(stacks?.stacks ?? []).map((s) => ({ label: s.name, hint: `Stack · ${tr(s.status)}`, to: `/docker/stacks/${s.name}`, icon: <Dot state={s.status} /> })),
       ...(docker ? [{ label: 'Docker', hint: 'Page', to: '/docker', icon: <Boxes /> }, { label: 'New stack', hint: 'Action', to: '/docker/new', icon: <Plus /> }] : []),
       { label: 'Monitor', hint: 'Page', to: '/monitor', icon: <Activity /> },
       ...(docker ? [{ label: 'Automation', hint: 'Page', to: '/automation', icon: <CalendarClock /> }, { label: 'Backups', hint: 'Page', to: '/backups', icon: <Archive /> }] : []),
       { label: 'Metrics', hint: 'Monitor', to: '/monitor/metrics', icon: <Activity /> },
+      { label: 'UPS and power', hint: 'Monitor', to: '/monitor/ups', icon: <Activity /> },
       { label: 'Status pages', hint: 'Monitor', to: '/monitor/status-pages', icon: <Activity /> },
       { label: 'Account & security', hint: 'Settings', to: '/settings', icon: <ShieldCheck /> },
       { label: 'Users', hint: 'Settings', to: '/settings/users', icon: <UserRound /> },
@@ -138,7 +140,9 @@ function DockerLink() {
 
 /** Version and author under the account chip. */
 function Credits() {
-  const { data } = useApi<{ version: string }>('/api/version');
+  const { data } = useApi<{ version: string; latest: { version: string; url: string } | null }>('/api/release');
+  const { can } = useAuth();
+  if (data?.latest && can('admin')) return <div className="credits"><a className="new" href={data.latest.url} target="_blank" rel="noreferrer">v{data.version} · version {data.latest.version} is out</a></div>;
   return (
     <div className="credits">
       <a href="https://github.com/jakubklamo/trinity/releases" target="_blank" rel="noreferrer">v{data?.version ?? '…'}</a>
@@ -154,6 +158,8 @@ function NotificationsLink() {
   const unread = (data ?? []).filter((n) => n.id > seen).length;
   return <NavLink to="/notifications"><BellIcon />Notifications{unread > 0 && <span className="count">{unread > 9 ? '9+' : unread}</span>}</NavLink>;
 }
+
+import { MaintenanceChip } from './ui/Maintenance.tsx';
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { me, logout, docker, can } = useAuth();
@@ -215,6 +221,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           <button className="btn ghost icon menu-toggle" onClick={() => setOpen((o) => !o)} aria-label="Menu"><MenuIcon /></button>
           <Crumbs />
           <span className="spacer" />
+          <MaintenanceChip />
           <Bell />
         </header>
         {children}

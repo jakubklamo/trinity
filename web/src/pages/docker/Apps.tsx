@@ -16,13 +16,14 @@ import { currentHost, setHost } from '../../host.ts';
 import { useReadOnly } from '../../readonly.ts';
 import { CgroupHelp } from './LimitsCard.tsx';
 import { bytes } from '../../format.ts';
+import { tr } from '../../i18n.ts';
 
 interface Mine { id: number; name: string; description: string; icon: string; compose: string; env: string; created_by: string | null }
 interface Stacks { stacks: { name: string; containers: { ports: { public?: number }[] }[] }[]; standalone: { ports: { public?: number }[] }[] }
 type Kind = 'port' | 'secret' | 'path' | 'tz' | 'id' | 'text';
 interface Var { key: string; def: string; kind: Kind }
 
-const VAR_RE = /\$\{([A-Z][A-Z0-9_]*)(?::?-([^}]*))?\}/g;
+const VAR_RE = /(?<!\$)\$\{([A-Z][A-Z0-9_]*)(?::?-([^}]*))?\}/g;
 const kindOf = (k: string): Kind => /PORT$/.test(k) ? 'port' : /(PASSWORD|SECRET|_KEY|TOKEN)$/.test(k) || k === 'SECRET_KEY' ? 'secret'
   : /(_DIR|_PATH|LOCATION)$/.test(k) ? 'path' : k === 'TZ' ? 'tz' : /^P[UG]ID$/.test(k) ? 'id' : 'text';
 const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 57]).join('');
@@ -56,7 +57,7 @@ export default function Apps() {
   const { can } = useAuth();
   const dialog = useDialog();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('All');
+  const [cat, setCat] = useState('all');
   const [pick, setPick] = useState<Template | null>(null);
   // several apps into one stack: cards toggle instead of opening
   const [multi, setMulti] = useState(false);
@@ -69,14 +70,14 @@ export default function Apps() {
     setChosen((c) => (c.includes(t) ? c.filter((x) => x !== t) : [...c, t]));
   };
   const deployChosen = () => { try { setPick(combine(chosen)); } catch (e) { toast.error(e); } };
-  const cats = ['All', ...new Set(CATALOG.map((t) => t.category)), ...(mine?.length ? ['Mine'] : [])];
-  const own: Template[] = (mine ?? []).map((m) => ({ id: `mine-${m.id}`, name: m.name, category: 'Mine', icon: m.icon, description: m.description || `Saved by ${m.created_by ?? 'someone'}`, compose: m.compose, env: m.env }));
-  const list = [...own, ...CATALOG].filter((t) => (cat === 'All' || t.category === cat) && (!q || `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(q.toLowerCase())));
+  const cats = ['all', ...new Set(CATALOG.map((t) => t.category)), ...(mine?.length ? ['mine'] : [])];
+  const own: Template[] = (mine ?? []).map((m) => ({ id: `mine-${m.id}`, name: m.name, category: 'mine', icon: m.icon, description: m.description || `Saved by ${m.created_by ?? 'someone'}`, compose: m.compose, env: m.env }));
+  const list = [...own, ...CATALOG].filter((t) => (cat === 'all' || t.category === cat) && (!q || `${t.name} ${t.description} ${tr(t.description)} ${t.category} ${tr(t.category)}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <>
       <div className="filters">
         <div className="search"><Search /><input className="input" placeholder="Search apps" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <div className="seg">{cats.map((c) => <button key={c} className={cat === c ? 'active' : ''} onClick={() => setCat(c)}>{c}</button>)}</div>
+        <div className="seg">{cats.map((c) => <button key={c} className={cat === c ? 'active' : ''} onClick={() => setCat(c)}>{c === 'all' ? 'All' : c === 'mine' ? 'Mine' : tr(c)}</button>)}</div>
         {can('operator') && <button className={`btn sm${multi ? ' primary' : ''}`} onClick={() => { setMulti(!multi); setChosen([]); }} title="Pick several apps and deploy them as one stack"><Layers />{multi ? 'Picking apps' : 'Several in one stack'}</button>}
       </div>
       {!list.length ? <div className="card"><Empty icon={<Store />}>No apps match.</Empty></div> : (
@@ -88,8 +89,8 @@ export default function Apps() {
                 {multi && <span className="pick-box">{chosen.includes(t) && <Check width={12} />}</span>}
                 <AppIcon icon={t.icon || undefined} title={t.name} />
                 <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="row" style={{ gap: 8 }}><b style={{ fontWeight: 500 }}>{t.name}</b><span className="dim" style={{ fontSize: 11 }}>{t.category}</span></div>
-                  <div className="dim" style={{ fontSize: 12.5, marginTop: 3 }}>{t.description}</div>
+                  <div className="row" style={{ gap: 8 }}><b style={{ fontWeight: 500 }}>{t.name}</b><span className="dim" style={{ fontSize: 11 }}>{t.category === 'mine' ? 'Mine' : tr(t.category)}</span></div>
+                  <div className="dim" style={{ fontSize: 12.5, marginTop: 3 }}>{tr(t.description)}</div>
                   {(() => { const w = installed(t, servers); return w.length > 0 && <div className="installed" title={`Already running: ${whereText(w, true)}`}><Check width={11} />{many ? `On ${[...new Set(w.map((x) => x.server))].join(', ')}` : 'Installed'}</div>; })()}
                 </div>
                 {m && can('operator') && (
@@ -121,9 +122,9 @@ function Guide({ t, onClose }: { t: Template; onClose: () => void }) {
   return (
     <Modal wide title={<span className="row" style={{ gap: 10 }}><AppIcon icon={t.icon || undefined} title={t.name} />Install {t.name}</span>} onClose={onClose}
       footer={<button className="btn primary" onClick={onClose}>Done</button>}>
-      <p className="dim" style={{ margin: 0 }}>{t.guide![0]}</p>
+      <p className="dim" style={{ margin: 0 }}>{tr(t.guide![0])}</p>
       <ol className="col" style={{ margin: 0, paddingLeft: 20 }}>
-        {t.guide!.slice(1).map((s) => <li key={s} style={{ userSelect: 'text' }}>{s}</li>)}
+        {t.guide!.slice(1).map((s) => <li key={s} style={{ userSelect: 'text' }}>{tr(s)}</li>)}
       </ol>
     </Modal>
   );
@@ -242,7 +243,7 @@ function Deploy({ t, servers, onClose }: { t: Template; servers?: Overview[]; on
       </>}>
       {readOnly && <div className="note-box row" style={{ gap: 8, fontSize: 12.5 }}><Info width={14} style={{ flex: 'none' }} />This is the demo: look at everything Trinity fills in for you, but deploying is turned off here. Install Trinity to deploy apps on your own server.</div>}
       {where.length > 0 && <div className="note-box row" style={{ gap: 8, fontSize: 12.5 }}><Check width={14} style={{ flex: 'none' }} />Already running: {whereText(where, (servers?.length ?? 0) > 1)}. Deploying again makes a second copy.</div>}
-      {t.note && <div className="note-box row" style={{ gap: 8, fontSize: 12.5 }}><Info width={14} style={{ flex: 'none' }} />{t.note}</div>}
+      {t.note && <div className="note-box row" style={{ gap: 8, fontSize: 12.5 }}><Info width={14} style={{ flex: 'none' }} />{tr(t.note)}</div>}
       {fixed.length > 0 && <div className="note-box row" style={{ gap: 8, fontSize: 12.5, borderColor: 'var(--warn)' }}><AlertTriangle width={14} style={{ flex: 'none', color: 'var(--warn)' }} />
         Port{fixed.length > 1 ? 's' : ''} {fixed.join(', ')} already used by {[...new Set(fixed.map((p) => used.get(p)))].join(', ')}. Change {fixed.length > 1 ? 'them' : 'it'} in the editor.</div>}
       <ol className="wizard-steps">
@@ -305,7 +306,7 @@ function Deploy({ t, servers, onClose }: { t: Template; servers?: Overview[]; on
               <div className="row wrap" style={{ gap: 6 }}>
                 {svcs.length > 1 && <select className="input" style={{ width: 150, flex: 'none' }} value={e.svc} onChange={(ev) => set({ svc: ev.target.value })} aria-label="Service">{svcs.map((x) => <option key={x}>{x}</option>)}</select>}
                 <input className="input mono" style={{ width: 230, flex: 'none', borderColor: badKeys.includes(e) ? 'var(--danger)' : undefined }} placeholder="NAME" value={e.key} onChange={(ev) => set({ key: ev.target.value.trim() })} aria-label="Variable name" />
-                <input className="input mono" style={{ flex: "1 1 160px", minWidth: 0 }} placeholder={e.hint ? 'optional' : 'value'} value={e.value} onChange={(ev) => set({ value: ev.target.value })} aria-label={`Value of ${e.key || 'the variable'}`} />
+                <input className="input mono" style={{ flex: "1 1 160px", minWidth: 0 }} placeholder={tr(e.hint ? 'optional' : 'value')} value={e.value} onChange={(ev) => set({ value: ev.target.value })} aria-label={`Value of ${e.key || 'the variable'}`} />
                 <button className="btn ghost sm icon" title="Remove" onClick={() => setExtra(extra.filter((_, j) => j !== i))}><Trash2 /></button>
               </div>
               {e.hint && <small className="dim">{e.hint}</small>}
